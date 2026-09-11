@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
     .set({
       name: body.name,
       type: body.type,
-      value: String(body.value),
+      ...(linkedAccounts.length === 0 ? { value: String(body.value) } : {}),
       currency: body.currency,
       description: body.description ?? null,
     })

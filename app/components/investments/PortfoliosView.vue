@@ -68,6 +68,13 @@ const refreshAndSyncChart = async () => {
   }
 }
 
+const simulatorModal = ref(false)
+const simulatorPortfolio = ref<Portfolio | null>(null)
+const openSimulator = (p: Portfolio) => {
+  simulatorPortfolio.value = p
+  simulatorModal.value = true
+}
+
 // ---- PORTFOLIO ASSET modals ----
 const paModal = ref(false)
 const selectedPA = ref<{
@@ -312,6 +319,15 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
                   @click="openChart(portfolio)"
                 />
               </UTooltip>
+              <UTooltip text="Symulator wpłaty">
+                <UButton
+                  icon="i-lucide-calculator"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  @click="openSimulator(portfolio)"
+                />
+              </UTooltip>
               <UTooltip text="Edytuj">
                 <UButton
                   icon="lucide:pen"
@@ -393,6 +409,11 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
     <InvestmentsPortfolioPieChartModal
       v-model:open="chartModal"
       :portfolio="chartPortfolio"
+    />
+
+    <InvestmentsDepositSimulatorModal
+      v-model:open="simulatorModal"
+      :portfolio="simulatorPortfolio"
     />
 
     <ModalFormPortfolioAsset
