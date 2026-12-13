@@ -262,9 +262,9 @@ const amountFormat: Intl.NumberFormatOptions = {
                         background: ASSET_TYPE_META[entry.asset.type].color,
                       }"
                     />
-                    <span class="font-medium truncate"
-                      >{{ entry.asset.name }} asjkdh ajkshd jkahsd kj</span
-                    >
+                    <span class="font-medium truncate">{{
+                      entry.asset.name
+                    }}</span>
                   </div>
                   <p v-if="entry.targetPercent" class="text-xs text-muted mt-1">
                     cel: {{ formatPercent(parseFloat(entry.targetPercent)) }}%

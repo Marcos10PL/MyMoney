@@ -181,7 +181,7 @@ postgresql://postgres:postgres@localhost:5432/mymoney
 ### Authentication flow
 
 1. User submits `POST /api/auth/login` with login and password
-2. Server verifies the password (bcrypt) and creates a session via `nuxt-auth-utils`
+2. Server verifies the password (scrypt) and creates a session via `nuxt-auth-utils`
 3. `server/middleware/auth.ts` protects every `/api/**` route except `/api/auth/**`
 4. `app/middleware/auth.global.ts` redirects unauthenticated users to `/login`
 
@@ -211,7 +211,7 @@ Every internal transfer creates **2 rows** in the `transactions` table:
 | --------- | --------- | ------------------ |
 | id        | UUID (PK) |                    |
 | login     | TEXT      | Unique             |
-| password  | TEXT      | bcrypt hash        |
+| password  | TEXT      | scrypt hash        |
 | role      | ENUM      | `admin`            |
 | createdAt | TIMESTAMP |                    |
 | deletedAt | TIMESTAMP | Soft delete        |
