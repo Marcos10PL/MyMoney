@@ -1,4 +1,7 @@
-import type { CalendarDate } from '@internationalized/date'
+import { type CalendarDate, parseDate } from '@internationalized/date'
+
+export const isoToCalendarDate = (iso: string | null | undefined) =>
+  iso ? parseDate(iso.slice(0, 10)) : undefined
 
 export const calendarDateToISO = (date: CalendarDate | undefined) => {
   if (!date) return ''

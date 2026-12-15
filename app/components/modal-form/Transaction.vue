@@ -2,7 +2,6 @@
 import { transactionSchema } from '~/schemas'
 import type { z } from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { parseDate } from '@internationalized/date'
 
 const { row } = defineProps<{
   row: Transaction | null
@@ -32,7 +31,7 @@ const setDefaults = (): Partial<Schema> => ({
 const loading = ref(false)
 const state = reactive<Partial<Schema>>(setDefaults())
 
-const date = shallowRef(state.date ? parseDate(state.date) : undefined)
+const date = shallowRef(isoToCalendarDate(state.date))
 
 watch(
   () => open.value,
@@ -42,9 +41,7 @@ watch(
     const defaults = setDefaults()
     Object.assign(state, defaults)
 
-    date.value = defaults.date
-      ? parseDate(defaults.date.split('T')[0]!)
-      : undefined
+    date.value = isoToCalendarDate(defaults.date)
   },
   { immediate: true }
 )

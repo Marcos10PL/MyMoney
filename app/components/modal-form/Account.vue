@@ -2,7 +2,6 @@
 import { accountSchema } from '~/schemas'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { z } from 'zod'
-import { parseDate } from '@internationalized/date'
 
 const { row } = defineProps<{
   row: Account | null
@@ -34,11 +33,9 @@ const state = reactive<FormState>(setDefaults())
 const loading = ref(false)
 
 const durationEndDateModel = shallowRef(
-  state.durationEndDate ? parseDate(state.durationEndDate) : undefined
+  isoToCalendarDate(state.durationEndDate)
 )
-const startDateModel = shallowRef(
-  state.startDate ? parseDate(state.startDate) : undefined
-)
+const startDateModel = shallowRef(isoToCalendarDate(state.startDate))
 
 watch(
   [startDateModel, durationEndDateModel],
@@ -59,12 +56,8 @@ watch(
     const defaults = setDefaults()
     Object.assign(state, defaults)
 
-    startDateModel.value = defaults.startDate
-      ? parseDate(defaults.startDate.split('T')[0]!)
-      : undefined
-    durationEndDateModel.value = defaults.durationEndDate
-      ? parseDate(defaults.durationEndDate.split('T')[0]!)
-      : undefined
+    startDateModel.value = isoToCalendarDate(defaults.startDate)
+    durationEndDateModel.value = isoToCalendarDate(defaults.durationEndDate)
   },
   { immediate: true }
 )

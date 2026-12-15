@@ -2,7 +2,7 @@
 import { investmentBuySchema } from '~/schemas'
 import type { z } from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { type CalendarDate, parseDate } from '@internationalized/date'
+import type { CalendarDate } from '@internationalized/date'
 
 const { preselectedAssetId, row } = defineProps<{
   preselectedAssetId?: string | null
@@ -76,12 +76,7 @@ watch(
     const defaults = setDefaults()
     Object.assign(state, defaults)
 
-    if (defaults.date) {
-      const d = defaults.date.split('T')[0]
-      date.value = d ? parseDate(d) : undefined
-    } else {
-      date.value = undefined
-    }
+    date.value = isoToCalendarDate(defaults.date)
   },
   { immediate: true }
 )
