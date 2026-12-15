@@ -224,3 +224,12 @@ type ActionButton<T> = {
 
 type BtnColor = ButtonProps['color']
 type BtnVariant = ButtonProps['variant']
+
+export const trendCell = (value: number | null, text: () => string) =>
+  value === null
+    ? h('span', { class: 'text-muted' }, '—')
+    : h(
+        'span',
+        { class: trendClass(value, 2, ['text-success', 'text-error']) },
+        text()
+      )

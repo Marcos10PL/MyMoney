@@ -10,7 +10,7 @@ const { preselectedAssetId, row } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ (e: 'success'): void }>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
@@ -54,15 +54,19 @@ const suggestedMarketValue = computed(() => {
   const asset = selectedAsset.value
   const amount = state.amount ?? 0
   if (!asset || !amount) return undefined
-  
+
   return state.type === TRANSACTION_TYPES.INVESTMENT_BUY
     ? asset.currentValue + amount
     : Math.max(0, asset.currentValue - amount)
 })
 
-watch([suggestedMarketValue, () => open.value], () => {
-  if (open.value) marketValue.value = suggestedMarketValue.value
-})
+watch(
+  [suggestedMarketValue, () => open.value],
+  () => {
+    if (open.value) marketValue.value = suggestedMarketValue.value
+  },
+  { immediate: true }
+)
 
 watch(
   () => open.value,
@@ -129,7 +133,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           : 'Zakup aktywa został zapisany'
       )
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       isEdit.value
@@ -193,7 +197,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
               ? 'Kwota (PLN) — środki zwrócone'
               : 'Kwota (PLN) — środki wydane'
           "
-          :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+          :format-options="{
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }"
           required
         />
 
@@ -243,7 +250,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
               :step="100"
               placeholder="0,00"
               label="Nowa wartość rynkowa (PLN)"
-              :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+              :format-options="{
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              }"
               :required="false"
             />
           </template>

@@ -17,54 +17,31 @@ const props = defineProps<{
 
 const emit = defineEmits<{ change: [] }>()
 
-const { showError, showSuccess } = useToasts()
+const { openAsset, openInvestmentBuy, confirm } = useModals()
 
-const assetModal = ref(false)
-const deleteAssetModal = ref(false)
-const deleteAssetLoading = ref(false)
-const buyModal = ref(false)
-const selectedAsset = ref<Asset | null>(null)
-
-const openCreateAsset = () => {
-  selectedAsset.value = null
-  assetModal.value = true
+const openCreateAsset = async () => {
+  if (await openAsset({ row: null })) emit('change')
 }
 
-const openEditAsset = (a: Asset) => {
-  selectedAsset.value = a
-  assetModal.value = true
+const openEditAsset = async (a: Asset) => {
+  if (await openAsset({ row: a })) emit('change')
 }
 
-const openDeleteAsset = (a: Asset) => {
-  selectedAsset.value = a
-  deleteAssetModal.value = true
+const openBuyModal = async (a: Asset) => {
+  if (await openInvestmentBuy({ preselectedAssetId: a.id })) emit('change')
 }
 
-const openBuyModal = (a: Asset) => {
-  selectedAsset.value = a
-  buyModal.value = true
-}
-
-const handleDeleteAsset = async () => {
-  if (!selectedAsset.value) return
-  deleteAssetLoading.value = true
-  try {
-    await $fetch(`/api/investments/assets/${selectedAsset.value.id}`, {
-      method: 'DELETE',
-    })
-    showSuccess('Aktywo zostało usunięte')
-    deleteAssetModal.value = false
-    emit('change')
-  } catch {
-    showError('Nie udało się usunąć aktywa')
-  } finally {
-    await modalCloseAnimation()
-    deleteAssetLoading.value = false
-  }
-}
-
-const profitClass = (profit: number) =>
-  profit > 0 ? 'text-success' : profit < 0 ? 'text-error' : ''
+const openDeleteAsset = (a: Asset) =>
+  confirm({
+    title: `Usuń aktywo '${a.name}'`,
+    description: 'Tej operacji nie można cofnąć.',
+    successMessage: 'Aktywo zostało usunięte',
+    errorMessage: 'Nie udało się usunąć aktywa',
+    onConfirm: async () => {
+      await $fetch(`/api/investments/assets/${a.id}`, { method: 'DELETE' })
+      emit('change')
+    },
+  })
 
 const router = useRouter()
 
@@ -91,10 +68,7 @@ const profitCell = (
   value: number,
   percent: number | null,
   display: () => string
-) =>
-  percent === null
-    ? h('span', '—')
-    : h('span', { class: profitClass(value) }, display())
+) => trendCell(percent === null ? null : value, display)
 
 const assetColumns = [
   ...createColumns<Asset>(
@@ -186,15 +160,14 @@ const assetColumns = [
       profit: {
         mapValue: (_, row) =>
           profitCell(row.profit, row.profitPercent, () =>
-            formatCurrency(row.profit)
+            formatCurrency(row.profit, { includeZero: true })
           ),
       },
       profitPercent: {
         mapValue: (_, row) =>
-          profitCell(row.profit, row.profitPercent, () => {
-            const sign = row.profitPercent! > 0 ? '+' : ''
-            return `${sign}${formatNumber(row.profitPercent!)}%`
-          }),
+          profitCell(row.profit, row.profitPercent, () =>
+            formatSignedPercent(row.profitPercent)
+          ),
       },
     }
   ),
@@ -209,16 +182,6 @@ const assetColumns = [
     { delete: true, onClick: openDeleteAsset },
   ]),
 ]
-
-const onAssetSuccess = () => {
-  assetModal.value = false
-  emit('change')
-}
-
-const onBuySuccess = () => {
-  buyModal.value = false
-  emit('change')
-}
 
 const table = useTemplateRef('table')
 const columnVisibility = useLocalStorage('table-columns-investments-assets', {})
@@ -235,26 +198,6 @@ defineExpose({ openCreateAsset, table, columnVisibility })
       :columns="assetColumns"
       :loading="props.loading"
       :empty="props.loading ? 'Ładowanie...' : 'Brak aktywów do wyświetlenia'"
-    />
-
-    <ModalFormAsset
-      v-model:open="assetModal"
-      :row="selectedAsset"
-      @success="onAssetSuccess"
-    />
-
-    <ModalFormInvestmentBuy
-      v-model:open="buyModal"
-      :preselected-asset-id="selectedAsset?.id"
-      @success="onBuySuccess"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteAssetModal"
-      :title="`Usuń aktywo '${selectedAsset?.name ?? ''}'`"
-      description="Tej operacji nie można cofnąć."
-      :loading="deleteAssetLoading"
-      @confirm="handleDeleteAsset"
     />
   </div>
 </template>

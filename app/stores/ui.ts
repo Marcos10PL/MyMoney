@@ -5,5 +5,11 @@ export const useUiStore = defineStore('ui', () => {
     hideAmounts.value = !hideAmounts.value
   }
 
-  return { hideAmounts, toggleHideAmounts }
+  const commandPaletteOpen = ref(false)
+
+  return {
+    hideAmounts,
+    toggleHideAmounts,
+    commandPaletteOpen,
+  }
 })

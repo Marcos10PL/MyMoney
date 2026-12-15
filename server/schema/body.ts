@@ -104,10 +104,14 @@ export const transactionBodyShape = {
     .optional()
     .or(z.literal(''))
     .transform((val) => (val === '' ? null : val)),
-  date: z.iso.datetime(),
+  date: z.iso.datetime().refine(isNotFutureDay, {
+    message: 'Date cannot be in the future',
+  }),
 
   assetId: idFieldSchema.optional().nullable(),
-  quantity: z.number().positive().optional().nullable(),
+  quantity: decimalFieldSchema(0.000001, VALIDATION.QUANTITY_MAX, 6)
+    .optional()
+    .nullable(),
   marketValue: decimalFieldSchema(0.01, VALIDATION.TRANSACTION_AMOUNT_MAX)
     .optional()
     .nullable(),
@@ -251,7 +255,12 @@ export const updatePortfolioAssetBodySchema = z.object({
 
 export const assetSnapshotBodySchema = z.object({
   value: decimalFieldSchema(0.01, VALIDATION.TRANSACTION_AMOUNT_MAX),
-  date: z.iso.date().optional(),
+  date: z.iso
+    .date()
+    .refine(isNotFutureDay, {
+      message: 'Date cannot be in the future',
+    })
+    .optional(),
 })
 
 // --- TYPES ---

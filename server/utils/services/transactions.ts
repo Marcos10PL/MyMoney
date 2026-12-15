@@ -110,7 +110,11 @@ export const listTransactions = async (
       .where(and(...conditions))
       .limit(limit)
       .offset((page - 1) * limit)
-      .orderBy(orderBy || desc(transactions.date)),
+      .orderBy(
+        orderBy || desc(transactions.date),
+        desc(transactions.createdAt),
+        desc(transactions.id)
+      ),
   ])
 
   const total = countResult[0]?.total ?? 0

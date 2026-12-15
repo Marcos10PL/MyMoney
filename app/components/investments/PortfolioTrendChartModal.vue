@@ -7,12 +7,16 @@ const { data, status, execute } = useFetch<APIResponse<AssetPerformanceData>>(
   { immediate: false, watch: false }
 )
 
-watch(open, (v) => {
-  if (v) {
-    data.value = undefined
-    execute()
-  }
-})
+watch(
+  open,
+  (v) => {
+    if (v) {
+      data.value = undefined
+      execute()
+    }
+  },
+  { immediate: true }
+)
 
 const snapshots = computed(() => data.value?.data?.snapshots ?? [])
 const txs = computed(() => data.value?.data?.transactions ?? [])
@@ -28,12 +32,11 @@ const txs = computed(() => data.value?.data?.transactions ?? [])
         />
       </span>
       <span
-        v-if="portfolio.totalGain !== 0"
+        v-if="!isZeroAt(portfolio.totalGain)"
         class="text-xs font-mono ml-2"
         :class="portfolio.totalGain > 0 ? 'text-success' : 'text-error'"
       >
-        {{ portfolio.totalGain > 0 ? '+' : ''
-        }}{{ formatCurrency(portfolio.totalGain) }}
+        {{ formatCurrency(portfolio.totalGain, { signed: true }) }}
       </span>
     </template>
     <template #body>

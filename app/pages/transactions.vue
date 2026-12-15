@@ -2,7 +2,7 @@
 import { UBadge } from '#components'
 import type { SortingState } from '@tanstack/vue-table'
 
-const { showError, showSuccess } = useToasts()
+const { showError } = useToasts()
 
 const limit = 15
 const page = ref(1)
@@ -47,11 +47,7 @@ const { data, pending, error, refresh } = useLazyFetch('/api/transactions', {
   },
 })
 
-const modalOpen = ref(false)
-const investmentModalOpen = ref(false)
-const deleteModalOpen = ref(false)
-const deleteLoading = ref(false)
-const transactionValue = ref<Transaction | null>(null)
+const { openTransaction, openInvestmentBuy, confirm } = useModals()
 
 const isInvestmentTransaction = (transaction: Transaction) =>
   transaction.type === TRANSACTION_TYPES.INVESTMENT_BUY ||
@@ -99,56 +95,38 @@ const columns = createColumns<Transaction>(
   }
 )
 
+const openEdit = async (transaction: Transaction) => {
+  const saved = isInvestmentTransaction(transaction)
+    ? await openInvestmentBuy({
+        preselectedAssetId: transaction.asset?.id,
+        row: transaction,
+      })
+    : await openTransaction({ row: transaction })
+  if (saved) refresh()
+}
+
+const confirmDelete = (transaction: Transaction) =>
+  confirm({
+    title: `Usuń transakcję '${transaction.name}'.`,
+    description:
+      'Czy na pewno chcesz usunąć tę transakcję? Tej operacji nie można cofnąć.',
+    successMessage: 'Transakcja została usunięta',
+    errorMessage: 'Nie udało się usunąć transakcji',
+    onConfirm: async () => {
+      await $fetch(`/api/transactions/${transaction.id}`, {
+        method: 'DELETE',
+      })
+      refresh()
+    },
+  })
+
 const actionColumn = createActionColumn<Transaction>('Akcje', [
-  {
-    edit: true,
-    onClick: (transaction) => {
-      transactionValue.value = transaction
-      if (isInvestmentTransaction(transaction)) {
-        investmentModalOpen.value = true
-      } else {
-        modalOpen.value = true
-      }
-    },
-  },
-  {
-    delete: true,
-    onClick: (transaction) => {
-      transactionValue.value = transaction
-      deleteModalOpen.value = true
-    },
-  },
+  { edit: true, onClick: (transaction) => openEdit(transaction) },
+  { delete: true, onClick: (transaction) => confirmDelete(transaction) },
 ])
 
-const openCreateModal = () => {
-  transactionValue.value = null
-  modalOpen.value = true
-}
-
-const resetModal = async () => {
-  transactionValue.value = null
-  modalOpen.value = false
-  investmentModalOpen.value = false
-  refresh()
-}
-
-const handleDelete = async () => {
-  if (!transactionValue.value) return
-  deleteLoading.value = true
-
-  try {
-    await $fetch(`/api/transactions/${transactionValue.value.id}`, {
-      method: 'DELETE',
-    })
-    showSuccess('Transakcja została usunięta')
-    deleteModalOpen.value = false
-    refresh()
-  } catch {
-    showError('Nie udało się usunąć transakcji')
-  } finally {
-    await modalCloseAnimation()
-    deleteLoading.value = false
-  }
+const openCreateModal = async () => {
+  if (await openTransaction({ row: null })) refresh()
 }
 
 watch(error, (err) => {
@@ -259,27 +237,5 @@ const columnVisibility = useLocalStorage('table-columns-transactions', {})
         :total="data?.pagination?.total ?? 0"
       />
     </div>
-
-    <!-- MODALS -->
-    <ModalFormTransaction
-      v-model:open="modalOpen"
-      :row="transactionValue"
-      @success="resetModal"
-    />
-
-    <ModalFormInvestmentBuy
-      v-model:open="investmentModalOpen"
-      :preselected-asset-id="transactionValue?.asset?.id"
-      :row="transactionValue"
-      @success="resetModal"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteModalOpen"
-      :title="`Usuń transakcję '${transactionValue?.name ?? ''}'.`"
-      description="Czy na pewno chcesz usunąć tę transakcję? Tej operacji nie można cofnąć."
-      :loading="deleteLoading"
-      @confirm="handleDelete"
-    />
   </div>
 </template>

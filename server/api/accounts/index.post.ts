@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
           name: body.name,
           description: body.description ?? null,
           type: body.type,
-          percentage: body.percentage ? String(body.percentage) : null,
+          percentage: body.percentage != null ? String(body.percentage) : null,
           isFree: body.isFree,
           conditions: body.conditions ?? null,
           startDate: new Date(body.startDate),

@@ -1,37 +1,55 @@
 <script setup lang="ts">
+// Runs `onConfirm` and shows the toasts itself; closes with `true` on success
 const {
   confirmLabel = 'Usuń',
-  loading = false,
   type = 'error',
+  successMessage,
+  errorMessage,
+  onConfirm,
 } = defineProps<{
-  title?: string
+  title: string
   description?: string
   confirmLabel?: string
-  loading?: boolean
   type?: 'error' | 'primary'
+  successMessage?: string
+  errorMessage?: string
+  onConfirm: () => Promise<void>
 }>()
 
-defineEmits<{ (e: 'confirm'): void }>()
+const emit = defineEmits<{ close: [confirmed?: boolean] }>()
+const { showSuccess, showError } = useToasts()
 
-const open = defineModel<boolean>('open')
+const loading = ref(false)
+
+const handleConfirm = async () => {
+  loading.value = true
+  try {
+    await onConfirm()
+    if (successMessage) showSuccess(successMessage)
+    emit('close', true)
+  } catch {
+    if (errorMessage) showError(errorMessage)
+    loading.value = false
+  }
+}
 </script>
 
 <template>
   <UModal
-    v-model:open="open"
     :title
     :description
-    :ui="{
-      footer: 'min-w-full',
-    }"
+    :dismissible="!loading"
+    :close="loading ? false : { onClick: () => emit('close', false) }"
+    :ui="{ footer: 'min-w-full' }"
+    @update:open="(isOpen) => !isOpen && !loading && emit('close', false)"
   >
     <template #footer>
       <UiModalButtons
         :label="confirmLabel"
-        :loading="loading"
+        :loading
         :type
-        @confirm="$emit('confirm')"
-        @cancel="open = false"
+        @confirm="handleConfirm"
+        @cancel="emit('close', false)"
       />
     </template>
   </UModal>

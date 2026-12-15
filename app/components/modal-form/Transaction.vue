@@ -9,9 +9,7 @@ const { row } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{
-  (e: 'success'): void
-}>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
@@ -75,7 +73,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       })
       showSuccess('Transakcja została dodana')
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       row
@@ -145,7 +143,10 @@ const mapTransactionTypeToCategoryType = (
           name="amount"
           label="Kwota (PLN)"
           :disabled="isTransferAndEdit"
-          :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+          :format-options="{
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }"
         />
 
         <UiTextarea

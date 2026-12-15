@@ -1,11 +1,8 @@
 <script setup lang="ts">
 const store = useCategoriesStore()
-const { showError, showSuccess } = useToasts()
+const { showError } = useToasts()
 
-const modalOpen = ref(false)
-const deleteModalOpen = ref(false)
-const deleteLoading = ref(false)
-const categoryValue = ref<Category | null>(null)
+const { openCategory, confirm } = useModals()
 
 const search = ref('')
 const categoryType = ref('')
@@ -33,45 +30,27 @@ const columns = createColumns<Category>(['name', 'type'], {
 const actionColumn = createActionColumn<Category>('Akcje', [
   {
     edit: true,
-    onClick: (category) => {
-      categoryValue.value = category
-      modalOpen.value = true
-    },
+    onClick: (category) => openCategory({ row: category }),
   },
   {
     delete: true,
-    onClick: (category) => {
-      categoryValue.value = category
-      deleteModalOpen.value = true
-    },
+    onClick: (category) => confirmDelete(category),
   },
 ])
 
-const openCreateModal = () => {
-  categoryValue.value = null
-  modalOpen.value = true
-}
+const openCreateModal = () => openCategory({ row: null })
 
-const resetModal = async () => {
-  modalOpen.value = false
-  categoryValue.value = null
-}
-
-const handleDelete = async () => {
-  if (!categoryValue.value) return
-  deleteLoading.value = true
-
-  try {
-    await store.deleteCategory(categoryValue.value.id)
-    showSuccess('Kategoria została usunięta')
-    deleteModalOpen.value = false
-  } catch {
-    showError('Nie udało się usunąć kategorii')
-  } finally {
-    await modalCloseAnimation()
-    deleteLoading.value = false
-  }
-}
+const confirmDelete = (category: Category) =>
+  confirm({
+    title: `Usuń kategorię '${category.name}'.`,
+    description:
+      'Czy na pewno chcesz usunąć tę kategorię? Tej operacji nie można cofnąć.',
+    successMessage: 'Kategoria została usunięta',
+    errorMessage: 'Nie udało się usunąć kategorii',
+    onConfirm: async () => {
+      await store.deleteCategory(category.id)
+    },
+  })
 
 onMounted(async () => {
   try {
@@ -113,20 +92,6 @@ onMounted(async () => {
       :columns="[...columns, actionColumn]"
       :loading="store.loading"
       :empty="store.loading ? 'Ładowanie...' : 'Brak kategorii do wyświetlenia'"
-    />
-
-    <ModalFormCategory
-      v-model:open="modalOpen"
-      :row="categoryValue"
-      @success="resetModal"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteModalOpen"
-      :title="`Usuń kategorię '${categoryValue?.name ?? ''}'.`"
-      description="Czy na pewno chcesz usunąć tę kategorię? Tej operacji nie można cofnąć."
-      :loading="deleteLoading"
-      @confirm="handleDelete"
     />
   </div>
 </template>

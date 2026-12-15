@@ -64,6 +64,8 @@ export type Portfolio = Omit<AppPortfolio, 'userId'> & {
   totalGain: number
 }
 
+export type PortfolioListItem = Portfolio & { sparkline: number[] }
+
 export type AssetSnapshot = Omit<AppAssetSnapshot, 'assetId' | 'value'> & {
   value: number
   vsPrev: number | null

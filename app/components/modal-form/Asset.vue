@@ -8,7 +8,7 @@ const { row } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ (e: 'success'): void }>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
@@ -56,7 +56,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       })
       showSuccess('Aktywo zostało dodane')
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       row ? 'Nie udało się zaktualizować aktywa' : 'Nie udało się dodać aktywa'

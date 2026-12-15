@@ -42,7 +42,7 @@ export const TRANSACTION_TYPES_COLORS = {
 
 export const ASSET_TYPE_META = {
   bonds: { label: 'Obligacje', color: '#6366f1', icon: 'i-lucide-scroll-text' },
-  etf: { label: 'ETF', color: '#3b82f6', icon: 'i-lucide-trending-up' },
+  etf: { label: 'ETF', color: '#22d3ee', icon: 'i-lucide-trending-up' },
   stocks: { label: 'Akcje', color: '#10b981', icon: 'i-lucide-bar-chart-2' },
   gold: { label: 'Złoto', color: '#f59e0b', icon: 'i-lucide-gem' },
   real_estate: {
@@ -83,6 +83,38 @@ export const LINKS = {
   ASSETS: '/investments/assets',
 } as const
 
+type NavItem = { label: string; icon: string; to: string }
+
+export const NAV_GROUPS: { label?: string; items: NavItem[] }[] = [
+  {
+    items: [
+      { label: 'Przegląd', icon: 'i-lucide-house', to: LINKS.DASHBOARD },
+      {
+        label: 'Transakcje',
+        icon: 'i-lucide-arrow-up-down',
+        to: LINKS.TRANSACTIONS,
+      },
+      { label: 'Konta', icon: 'i-lucide-wallet', to: LINKS.ACCOUNTS },
+    ],
+  },
+  {
+    label: 'Inwestycje',
+    items: [
+      { label: 'Portfele', icon: 'i-lucide-briefcase', to: LINKS.PORTFOLIOS },
+      { label: 'Aktywa', icon: 'i-lucide-trending-up', to: LINKS.ASSETS },
+    ],
+  },
+  {
+    label: 'Ustawienia',
+    items: [
+      { label: 'Kategorie', icon: 'i-lucide-tag', to: LINKS.CATEGORIES },
+      { label: 'Instytucje', icon: 'i-lucide-building-2', to: LINKS.BANKS },
+    ],
+  },
+]
+
+export const NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
+
 export const ACCOUNT_TYPE_ICONS = {
   checking: 'i-heroicons-building-library',
   savings: 'i-heroicons-banknotes',
@@ -92,3 +124,13 @@ export const ACCOUNT_TYPE_ICONS = {
   home: 'i-heroicons-home',
   other: 'i-heroicons-ellipsis-horizontal-circle',
 } as const satisfies Record<Account['type'], string>
+
+export const CATEGORY_TABS = [
+  { label: 'Wydatki', value: 'expense' },
+  { label: 'Przychody', value: 'income' },
+] as const satisfies { label: string; value: AppCategoryType }[]
+
+export const CATEGORY_TABS_BAR = {
+  expense: 'bg-mm-bar-expense',
+  income: 'bg-mm-bar-income',
+} as const satisfies Record<AppCategoryType, string>

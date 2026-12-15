@@ -11,34 +11,22 @@ const { data, pending, refresh } = useLazyFetch<APIResponse<AssetSnapshot[]>>(
 
 const snapshots = computed(() => (data.value?.data ?? []).slice().reverse())
 
-const { showError, showSuccess } = useToasts()
-const deleteModal = ref(false)
-const deleting = ref(false)
-const selected = ref<AssetSnapshot | null>(null)
+const { confirm } = useModals()
 
-const openDelete = (row: AssetSnapshot) => {
-  selected.value = row
-  deleteModal.value = true
-}
-
-const handleDelete = async () => {
-  if (!selected.value) return
-  deleting.value = true
-  try {
-    await $fetch(
-      `/api/investments/assets/${assetId}/snapshots/${selected.value.id}`,
-      { method: 'DELETE' }
-    )
-    showSuccess('Pomiar został usunięty')
-    deleteModal.value = false
-    await refresh()
-    emit('change')
-  } catch {
-    showError('Nie udało się usunąć pomiaru')
-  } finally {
-    deleting.value = false
-  }
-}
+const openDelete = (row: AssetSnapshot) =>
+  confirm({
+    title: `Usuń pomiar z ${formatDate(row.date)}?`,
+    description: 'Tej operacji nie można cofnąć.',
+    successMessage: 'Pomiar został usunięty',
+    errorMessage: 'Nie udało się usunąć pomiaru',
+    onConfirm: async () => {
+      await $fetch(`/api/investments/assets/${assetId}/snapshots/${row.id}`, {
+        method: 'DELETE',
+      })
+      await refresh()
+      emit('change')
+    },
+  })
 
 const columns = [
   ...createColumns<AssetSnapshot & Record<string, unknown>>(['date', 'value'], {
@@ -60,13 +48,5 @@ defineExpose({ refresh })
     :columns="columns"
     :loading="pending"
     :empty="pending ? 'Ładowanie...' : 'Brak pomiarów.'"
-  />
-
-  <UiConfirmModal
-    v-model:open="deleteModal"
-    :title="`Usuń pomiar z ${formatDate(selected?.date ?? '')}?`"
-    description="Tej operacji nie można cofnąć."
-    :loading="deleting"
-    @confirm="handleDelete"
   />
 </template>

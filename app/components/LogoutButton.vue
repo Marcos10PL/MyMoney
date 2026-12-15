@@ -25,8 +25,9 @@ const handleLogout = async () => {
   <UTooltip v-if="user" text="Wyloguj się">
     <UButton
       icon="lucide:log-out"
-      variant="subtle"
+      variant="soft"
       color="neutral"
+      class="justify-center"
       :loading="loading"
       @click="handleLogout"
     />

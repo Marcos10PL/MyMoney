@@ -9,33 +9,35 @@ const { assetId, row = null } = defineProps<{
   row?: AssetSnapshot | null
 }>()
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ success: [] }>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
 type Schema = z.output<typeof assetSnapshotSchema>
 
-const todayISO = () => new Date().toISOString().split('T')[0]!
+const state = reactive<Partial<Schema>>({ value: undefined, date: todayIso() })
+const date = shallowRef<CalendarDate | undefined>(parseDate(todayIso()))
 
-const state = reactive<Partial<Schema>>({ value: undefined, date: todayISO() })
-const date = shallowRef<CalendarDate | undefined>(parseDate(todayISO()))
-
-watch(open, (isOpen) => {
-  if (!isOpen) return
-  if (row) {
-    state.value = row.value
-    state.date = row.date
-    date.value = parseDate(row.date)
-  } else {
-    const today = todayISO()
-    state.value = undefined
-    state.date = today
-    date.value = parseDate(today)
-  }
-})
+watch(
+  open,
+  (isOpen) => {
+    if (!isOpen) return
+    if (row) {
+      state.value = row.value
+      state.date = row.date
+      date.value = parseDate(row.date)
+    } else {
+      const today = todayIso()
+      state.value = undefined
+      state.date = today
+      date.value = parseDate(today)
+    }
+  },
+  { immediate: true }
+)
 
 watch(date, (d) => {
-  state.date = d ? d.toString() : (row?.date ?? todayISO())
+  state.date = d ? d.toString() : (row?.date ?? todayIso())
 })
 
 const loading = ref(false)
@@ -56,7 +58,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       })
       showSuccess('Pomiar został zapisany')
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       row
@@ -90,7 +92,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
           :step="100"
           placeholder="0,00"
-          :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+          :format-options="{
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }"
           required
         />
         <UFormField name="date" label="Data pomiaru">

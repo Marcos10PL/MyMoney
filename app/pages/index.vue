@@ -1,129 +1,78 @@
 <script lang="ts" setup>
-const { data, pending } = useLazyFetch('/api/stats', {
-  transform: (res) => res.data,
-})
+useHead({ title: 'Przegląd' })
 
-const initialTotals = { balance: 0, income: 0, expense: 0, owed: 0, totalInvestmentValue: 0, netWorth: 0 }
+const { data: stats, pending } = useDashboardStats()
+const totals = computed(() => stats.value?.totals)
+const statsLoading = computed(() => pending.value && !stats.value)
 
-const percent = (value: number, total: number) => {
-  if (total === 0) return 0
-  return Math.round((value / total) * 100)
+// client-only clock, ticks at the start of every minute
+const now = ref<Date | null>(null)
+let timer: ReturnType<typeof setTimeout> | undefined
+const tick = () => {
+  now.value = new Date()
+  const msToNextMinute = 60_000 - (Date.now() % 60_000)
+  timer = setTimeout(tick, msToNextMinute + 50)
 }
+onMounted(tick)
+onBeforeUnmount(() => clearTimeout(timer))
 
-const accounts = computed(() => data.value?.accounts ?? [])
-const activeAccounts = computed(() => accounts.value.filter((a) => a.isActive))
-// const allAccounts = computed(() =>
-
-const debtors = computed(() => data.value?.debtors ?? [])
-const totals = computed(() => data.value?.totals ?? initialTotals)
-
-const flowTotal = computed(
-  () => totals.value.income + totals.value.expense + totals.value.owed
-)
-const incomePercent = computed(() =>
-  percent(totals.value.income, flowTotal.value)
-)
-const expensePercent = computed(() =>
-  percent(totals.value.expense, flowTotal.value)
-)
-const loanPercent = computed(() => percent(totals.value.owed, flowTotal.value))
-
-const savings = computed(() => totals.value.income - totals.value.expense)
-
-const savingsPercent = computed(() => {
-  if (totals.value.income === 0) return 0
-  return Math.max(percent(savings.value, totals.value.income))
-})
-
-const netPositive = computed(() => totals.value.income >= totals.value.expense)
-
-const accountsWithPercents = computed(() =>
-  accounts.value.map((acc) => {
-    const total = acc.incomeSum + acc.expenseSum
-    return {
-      ...acc,
-      incomePercent: percent(acc.incomeSum, total),
-      expensePercent: percent(acc.expenseSum, total),
-    }
+const today = computed(() => {
+  if (!now.value) return ''
+  const date = now.value.toLocaleDateString('pl-PL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
   })
-)
+  const time = now.value.toLocaleTimeString('pl-PL', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return `${date.charAt(0).toUpperCase()}${date.slice(1)} · ${time}`
+})
 </script>
 
 <template>
-  <div class="space-y-5 max-w-7xl mx-auto">
-    <!-- Page header -->
-    <StatsDashboardHeader
-      :active-accounts-count="activeAccounts.length"
-      :debtors-count="debtors.length"
-      :banks-count="data?.banks.length ?? 0"
-    />
+  <div class="space-y-4">
+    <p class="text-sm text-muted h-5 tabular-nums">{{ today }}</p>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <!-- Total Balance -->
-      <StatsBalanceCard
-        :balance="totals.balance"
-        :owed="totals.owed"
-        :income-percent="incomePercent"
-        :expense-percent="expensePercent"
-        :loan-percent="loanPercent"
-        :net-positive="netPositive"
-        :loading="pending"
-        :total-investment-value="totals.totalInvestmentValue"
-        :net-worth="totals.netWorth"
+    <DashboardNetWorthHero :stats="stats" :loading="statsLoading" />
+
+    <div
+      class="grid grid-cols-1 @2xl/main:grid-cols-2 @6xl/main:grid-cols-12 gap-4"
+    >
+      <DashboardFlows
+        class="@6xl/main:col-span-4"
+        :income="totals?.income"
+        :expense="totals?.expense"
+        :loading="statsLoading"
       />
-
-      <div class="flex flex-col gap-4">
-        <!-- Income -->
-        <StatsKpiCard
-          label="Przychody"
-          :amount="totals.income"
-          :percent="incomePercent"
-          color="success"
-          icon="i-heroicons-arrow-down-left"
-          :loading="pending"
-        />
-
-        <!-- Expenses -->
-        <StatsKpiCard
-          label="Wydatki"
-          :amount="totals.expense"
-          :percent="expensePercent"
-          color="error"
-          icon="i-heroicons-arrow-up-right"
-          :loading="pending"
-        />
-      </div>
+      <DashboardSavingsRate
+        class="@6xl/main:col-span-3"
+        :income="totals?.income"
+        :expense="totals?.expense"
+        :loading="statsLoading"
+      />
+      <DashboardPortfolios class="@2xl/main:col-span-2 @6xl/main:col-span-5" />
     </div>
 
-    <!-- Savings Rate -->
-    <StatsRate v-model="savingsPercent" label="Stopa oszczędności" />
-
-    <!-- Accounts -->
-    <StatsAccountsList
-      :accounts="accountsWithPercents"
-      :banks="data?.banks ?? []"
-      :active-count="activeAccounts.length"
-      :loading="pending"
-    />
-
-    <!-- Top expense categories -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <StatsTopCategories
-        :label="'Top 10 kategorii wydatków'"
-        :categories="data?.topExpenseCategories ?? []"
-        :loading="pending"
-        type="expense"
-      />
-
-      <StatsTopCategories
-        :label="'Top 10 kategorii przychodów'"
-        :categories="data?.topIncomeCategories ?? []"
-        :loading="pending"
-        type="income"
+    <div class="grid grid-cols-1 @5xl/main:grid-cols-12 gap-4">
+      <DashboardRecentTransactions class="@5xl/main:col-span-7" />
+      <DashboardTopBalances
+        class="@5xl/main:col-span-5"
+        :accounts="stats?.accounts"
+        :loading="statsLoading"
       />
     </div>
 
-    <!-- Debtors -->
-    <StatsDebtorsList :debtors="debtors" :total-owed="totals.owed" />
+    <div class="grid grid-cols-1 @5xl/main:grid-cols-12 gap-4">
+      <DashboardSpending
+        class="@5xl/main:col-span-7"
+        :expense="stats?.topExpenseCategories"
+        :income="stats?.topIncomeCategories"
+        :loading="statsLoading"
+      />
+      <DashboardInvestmentStructure class="@5xl/main:col-span-5" />
+    </div>
   </div>
 </template>

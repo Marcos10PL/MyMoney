@@ -8,7 +8,7 @@ const { row } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ (e: 'success'): void }>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
@@ -43,7 +43,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       })
       showSuccess('Portfel został dodany')
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       row

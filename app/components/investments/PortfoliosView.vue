@@ -9,117 +9,70 @@ const props = defineProps<{
   onRefresh: () => Promise<void>
 }>()
 
-const { showError, showSuccess } = useToasts()
+const {
+  openPortfolio,
+  openPortfolioAsset,
+  openPortfolioPie,
+  openDepositSimulator,
+  confirm,
+} = useModals()
 
-// ---- PORTFOLIO modals ----
-const portfolioModal = ref(false)
-const deletePortfolioModal = ref(false)
-const selectedPortfolio = ref<Portfolio | null>(null)
+const openCreatePortfolio = async () => {
+  if (await openPortfolio({ row: null })) props.onRefresh()
+}
+const openEditPortfolio = async (p: Portfolio) => {
+  if (await openPortfolio({ row: p })) props.onRefresh()
+}
+const openDeletePortfolio = (p: Portfolio) =>
+  confirm({
+    title: `Usuń portfel '${p.name}'`,
+    description:
+      'Wszystkie przypisania aktywów zostaną usunięte. Tej operacji nie można cofnąć.',
+    successMessage: 'Portfel został usunięty',
+    errorMessage: 'Nie udało się usunąć portfela',
+    onConfirm: async () => {
+      await $fetch(`/api/investments/portfolios/${p.id}`, {
+        method: 'DELETE',
+      })
+      await props.onRefresh()
+    },
+  })
 
-const openCreatePortfolio = () => {
-  selectedPortfolio.value = null
-  portfolioModal.value = true
-}
-const openEditPortfolio = (p: Portfolio) => {
-  selectedPortfolio.value = p
-  portfolioModal.value = true
-}
-const openDeletePortfolio = (p: Portfolio) => {
-  selectedPortfolio.value = p
-  deletePortfolioModal.value = true
-}
+const openChart = (p: Portfolio) => openPortfolioPie({ portfolio: p })
+const openSimulator = (p: Portfolio) => openDepositSimulator({ portfolio: p })
 
-const deletePortfolioLoading = ref(false)
-const handleDeletePortfolio = async () => {
-  if (!selectedPortfolio.value) return
-  deletePortfolioLoading.value = true
-  try {
-    await $fetch(`/api/investments/portfolios/${selectedPortfolio.value.id}`, {
-      method: 'DELETE',
-    })
-    showSuccess('Portfel został usunięty')
-    deletePortfolioModal.value = false
-    await props.onRefresh()
-  } catch {
-    showError('Nie udało się usunąć portfela')
-  } finally {
-    await modalCloseAnimation()
-    deletePortfolioLoading.value = false
-  }
-}
-
-const onPortfolioSuccess = () => {
-  portfolioModal.value = false
-  props.onRefresh()
-}
-
-const chartModal = ref(false)
-const chartPortfolio = ref<Portfolio | null>(null)
-const openChart = (p: Portfolio) => {
-  chartPortfolio.value = p
-  chartModal.value = true
-}
-
-const refreshAndSyncChart = async () => {
-  await props.onRefresh()
-  if (chartPortfolio.value) {
-    chartPortfolio.value =
-      props.portfolios.find((p) => p.id === chartPortfolio.value!.id) ?? null
-  }
-}
-
-const simulatorModal = ref(false)
-const simulatorPortfolio = ref<Portfolio | null>(null)
-const openSimulator = (p: Portfolio) => {
-  simulatorPortfolio.value = p
-  simulatorModal.value = true
-}
-
-// ---- PORTFOLIO ASSET modals ----
-const paModal = ref(false)
-const selectedPA = ref<{
-  portfolioId: string
+const openPA = async (
+  portfolioId: string,
   entry: PortfolioAssetEntry | null
-} | null>(null)
-const deletePAModal = ref(false)
-const deletePALoading = ref(false)
-
-const openAddPA = (portfolioId: string) => {
-  selectedPA.value = { portfolioId, entry: null }
-  paModal.value = true
+) => {
+  const saved = await openPortfolioAsset({
+    portfolioId,
+    row: entry,
+    assets: props.assets,
+    portfolios: props.portfolios,
+  })
+  if (saved) props.onRefresh()
 }
-const openEditPA = (portfolioId: string, entry: PortfolioAssetEntry) => {
-  selectedPA.value = { portfolioId, entry }
-  paModal.value = true
-}
-const openDeletePA = (portfolioId: string, entry: PortfolioAssetEntry) => {
-  selectedPA.value = { portfolioId, entry }
-  deletePAModal.value = true
-}
-
-const handleDeletePA = async () => {
-  if (!selectedPA.value?.entry) return
-  deletePALoading.value = true
-  try {
-    await $fetch(
-      `/api/investments/portfolios/${selectedPA.value.portfolioId}/assets/${selectedPA.value.entry.id}`,
-      { method: 'DELETE' }
-    )
-    showSuccess('Aktywo zostało usunięte z portfela')
-    deletePAModal.value = false
-    await refreshAndSyncChart()
-  } catch {
-    showError('Nie udało się usunąć aktywa z portfela')
-  } finally {
-    await modalCloseAnimation()
-    deletePALoading.value = false
-  }
-}
-
-const onPASuccess = () => {
-  paModal.value = false
-  refreshAndSyncChart()
-}
+const openAddPA = (portfolioId: string) => openPA(portfolioId, null)
+const openEditPA = (portfolioId: string, entry: PortfolioAssetEntry) =>
+  openPA(portfolioId, entry)
+const openDeletePA = (portfolioId: string, entry: PortfolioAssetEntry) =>
+  confirm({
+    title: `Usuń '${entry.asset.name}' z portfela?`,
+    description:
+      'Aktywo pozostanie na liście aktywów, zostanie tylko usunięte z tego portfela.',
+    successMessage: 'Aktywo zostało usunięte z portfela',
+    errorMessage: 'Nie udało się usunąć aktywa z portfela',
+    onConfirm: async () => {
+      await $fetch(
+        `/api/investments/portfolios/${portfolioId}/assets/${entry.id}`,
+        {
+          method: 'DELETE',
+        }
+      )
+      await props.onRefresh()
+    },
+  })
 
 const columnVisibility = useLocalStorage(
   'table-columns-investments-portfolios',
@@ -131,7 +84,6 @@ const setFirstTable = (el: unknown, isFirst: boolean) =>
 
 defineExpose({ openCreatePortfolio, firstTable, columnVisibility })
 
-// ---- columns ----
 type PARow = PortfolioAssetEntry & { _color: string }
 
 const portfolioEntriesWithColor = (portfolio: Portfolio): PARow[] =>
@@ -139,16 +91,6 @@ const portfolioEntriesWithColor = (portfolio: Portfolio): PARow[] =>
     ...entry,
     _color: ASSET_TYPE_META[entry.asset.type].color,
   }))
-
-const portfolioGainPercent = (p: Portfolio) =>
-  p.totalCostBasis > 0 ? (p.totalGain / p.totalCostBasis) * 100 : null
-
-const colorVal = (val: number, fmt: string) =>
-  h(
-    'span',
-    { class: val > 0 ? 'text-success' : val < 0 ? 'text-error' : '' },
-    fmt
-  )
 
 const makePortfolioAssetColumns = (portfolioId: string) => [
   ...createColumns<PARow>(
@@ -203,21 +145,15 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
       costBasis: { isCurrency: true },
       gain: {
         mapValue: (_, row) =>
-          row.gainPercent !== null
-            ? colorVal(
-                row.gain,
-                `${row.gain >= 0 ? '+' : ''}${formatCurrency(row.gain)}`
-              )
-            : h('span', { class: 'text-muted' }, '—'),
+          trendCell(row.gainPercent === null ? null : row.gain, () =>
+            formatCurrency(row.gain, { includeZero: true, signed: true })
+          ),
       },
       gainPercent: {
         mapValue: (_, row) =>
-          row.gainPercent !== null
-            ? colorVal(
-                row.gainPercent,
-                `${row.gainPercent >= 0 ? '+' : ''}${formatNumber(row.gainPercent)}%`
-              )
-            : h('span', { class: 'text-muted' }, '—'),
+          trendCell(row.gainPercent, () =>
+            formatSignedPercent(row.gainPercent)
+          ),
       },
       actualPercent: {
         mapValue: (_, row) => `${formatPercent(row.actualPercent)}%`,
@@ -238,7 +174,7 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
                     ? 'text-warning font-semibold'
                     : 'text-muted',
                 },
-                `${row.drift > 0 ? '+' : ''}${formatPercent(row.drift)} pp`
+                formatSignedPercent(row.drift, 1, ' pp')
               )
             : h('span', {}, '—'),
       },
@@ -361,15 +297,13 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
               />
             </UBadge>
             <span
-              v-if="portfolio.totalGain !== 0"
+              v-if="!isZeroAt(portfolio.totalGain)"
               class="text-xs font-mono"
               :class="portfolio.totalGain > 0 ? 'text-success' : 'text-error'"
             >
-              {{ portfolio.totalGain > 0 ? '+' : ''
-              }}{{ formatCurrency(portfolio.totalGain) }}
+              {{ formatCurrency(portfolio.totalGain, { signed: true }) }}
               <template v-if="portfolioGainPercent(portfolio) !== null">
-                ({{ portfolioGainPercent(portfolio)! > 0 ? '+' : ''
-                }}{{ formatNumber(portfolioGainPercent(portfolio)!) }}%)
+                ({{ formatSignedPercent(portfolioGainPercent(portfolio)) }})
               </template>
             </span>
           </div>
@@ -390,48 +324,5 @@ const makePortfolioAssetColumns = (portfolioId: string) => [
         />
       </UCard>
     </div>
-
-    <!----- MODALS ----->
-    <ModalFormPortfolio
-      v-model:open="portfolioModal"
-      :row="selectedPortfolio"
-      @success="onPortfolioSuccess"
-    />
-
-    <UiConfirmModal
-      v-model:open="deletePortfolioModal"
-      :title="`Usuń portfel '${selectedPortfolio?.name ?? ''}'`"
-      description="Wszystkie przypisania aktywów zostaną usunięte. Tej operacji nie można cofnąć."
-      :loading="deletePortfolioLoading"
-      @confirm="handleDeletePortfolio"
-    />
-
-    <InvestmentsPortfolioPieChartModal
-      v-model:open="chartModal"
-      :portfolio="chartPortfolio"
-    />
-
-    <InvestmentsDepositSimulatorModal
-      v-model:open="simulatorModal"
-      :portfolio="simulatorPortfolio"
-    />
-
-    <ModalFormPortfolioAsset
-      v-if="selectedPA"
-      v-model:open="paModal"
-      :portfolio-id="selectedPA.portfolioId"
-      :row="selectedPA.entry"
-      :assets="props.assets"
-      :portfolios="props.portfolios"
-      @success="onPASuccess"
-    />
-
-    <UiConfirmModal
-      v-model:open="deletePAModal"
-      :title="`Usuń '${selectedPA?.entry?.asset.name ?? ''}' z portfela?`"
-      description="Aktywo pozostanie na liście aktywów, zostanie tylko usunięte z tego portfela."
-      :loading="deletePALoading"
-      @confirm="handleDeletePA"
-    />
   </div>
 </template>

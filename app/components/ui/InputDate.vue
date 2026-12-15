@@ -1,19 +1,13 @@
 <script setup lang="ts">
-import {
-  type CalendarDate,
-  getLocalTimeZone,
-  today,
-} from '@internationalized/date'
+import { type CalendarDate, today } from '@internationalized/date'
 
 const { range = true, withMax = true } = defineProps<{
   range?: boolean
   withMax?: boolean
 }>()
 
-const tz = getLocalTimeZone()
-
-const maxValue = today(tz)
-const defaultPlaceholder = today(tz).subtract({ months: 1 })
+const maxValue = today(APP_TIMEZONE)
+const defaultPlaceholder = today(APP_TIMEZONE).subtract({ months: 1 })
 
 const model = defineModel<
   | CalendarDate

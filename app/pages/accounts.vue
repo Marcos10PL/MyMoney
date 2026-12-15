@@ -1,11 +1,7 @@
 <script setup lang="ts">
 const store = useAccountsStore()
-const { showError, showSuccess } = useToasts()
-
-const modalOpen = ref(false)
-const deleteModalOpen = ref(false)
-const deleteLoading = ref(false)
-const accountValue = ref<Account | null>(null)
+const { showError } = useToasts()
+const { openAccount, confirm } = useModals()
 
 const search = ref('')
 const accountType = ref<string[]>([])
@@ -79,45 +75,27 @@ const columns = createColumns<Account>(
 const actionColumn = createActionColumn<Account>('Akcje', [
   {
     edit: true,
-    onClick: (account) => {
-      accountValue.value = account
-      modalOpen.value = true
-    },
+    onClick: (account) => openAccount({ row: account }),
   },
   {
     delete: true,
-    onClick: (account) => {
-      accountValue.value = account
-      deleteModalOpen.value = true
-    },
+    onClick: (account) => confirmDelete(account),
   },
 ])
 
-const openCreateModal = () => {
-  accountValue.value = null
-  modalOpen.value = true
-}
+const openCreateModal = () => openAccount({ row: null })
 
-const resetModal = async () => {
-  accountValue.value = null
-  modalOpen.value = false
-}
-
-const handleDelete = async () => {
-  if (!accountValue.value) return
-  deleteLoading.value = true
-
-  try {
-    await store.deleteAccount(accountValue.value.id)
-    showSuccess('Konto zostało usunięte')
-    deleteModalOpen.value = false
-  } catch {
-    showError('Nie udało się usunąć konta')
-  } finally {
-    await modalCloseAnimation()
-    deleteLoading.value = false
-  }
-}
+const confirmDelete = (account: Account) =>
+  confirm({
+    title: `Usuń konto '${account.name}'.`,
+    description:
+      'Czy na pewno chcesz usunąć to konto? Wszytskie transakcje związane z tym kontem zostaną również usunięte. Tej operacji nie można cofnąć.',
+    successMessage: 'Konto zostało usunięte',
+    errorMessage: 'Nie udało się usunąć konta',
+    onConfirm: async () => {
+      await store.deleteAccount(account.id)
+    },
+  })
 
 onMounted(async () => {
   try {
@@ -196,19 +174,5 @@ const columnVisibility = useLocalStorage('table-columns-orders', {})
         />
       </template>
     </ClientOnly>
-
-    <ModalFormAccount
-      v-model:open="modalOpen"
-      :row="accountValue"
-      @success="resetModal"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteModalOpen"
-      :title="`Usuń konto '${accountValue?.name ?? ''}'.`"
-      description="Czy na pewno chcesz usunąć to konto? Wszytskie transakcje związane z tym kontem zostaną również usunięte. Tej operacji nie można cofnąć."
-      :loading="deleteLoading"
-      @confirm="handleDelete"
-    />
   </div>
 </template>

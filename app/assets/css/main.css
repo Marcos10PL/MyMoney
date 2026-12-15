@@ -17,22 +17,120 @@
   --color-green-950: #052e16;
 }
 
-/* actions column */
+/* Cards = bg-muted, page = bg-default, inner boxes = mm-inset */
+:root {
+  --ui-bg: #eff2fe;
+  --ui-bg-muted: #ffffff;
+  --ui-bg-elevated: #e8e9fd;
+  --ui-bg-accented: #d9dbfa;
+
+  --ui-border: #dfe1fa;
+  --ui-border-muted: #e8e9fb;
+  --ui-border-accented: #c7cbf4;
+
+  --ui-text-dimmed: #9a9dc0;
+  --ui-text-muted: #5f6488;
+  --ui-text-toned: #3e4a5e;
+  --ui-text: #1f2937;
+  --ui-text-highlighted: #0f172a;
+
+  --mm-hero: #ffffff;
+  --mm-hero-border: #d3d0fa;
+  --mm-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 6px 20px -6px rgb(15 23 42 / 0.1);
+  --mm-inset: #fcf7ff;
+  --mm-sidebar: #ffffff;
+  --mm-inset-hover: #f4ebff;
+  --mm-violet: #8b5cf6;
+  --mm-violet-light: #7c3aed;
+  --mm-cyan: #0891b2;
+  --mm-gain: #00a155;
+  --mm-loss: #e11d48;
+  --mm-bar-income: #00c875;
+  --mm-bar-expense: #e06a7a;
+}
+
+.dark {
+  --ui-primary: #8b5cf6;
+  --ui-secondary: #22d3ee;
+  --ui-success: #00dc82;
+  --ui-error: #fb7185;
+
+  --ui-bg: #07070c;
+  --ui-bg-muted: #12121d;
+  --ui-bg-elevated: #191927;
+  --ui-bg-accented: #222232;
+
+  --ui-border: #222233;
+  --ui-border-muted: #1c1c2b;
+  --ui-border-accented: #2e2e44;
+
+  --ui-text-dimmed: #5f5f78;
+  --ui-text-muted: #8b8ba3;
+  --ui-text-toned: #b4b4c8;
+  --ui-text: #e4e4ef;
+  --ui-text-highlighted: #ffffff;
+
+  --mm-hero: #13101f;
+  --mm-hero-border: #2f2548;
+  --mm-sidebar: #0c0c14;
+  --mm-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --mm-inset: #1a1929;
+  --mm-inset-hover: #211f33;
+  --mm-violet: #8b5cf6;
+  --mm-violet-light: #a78bfa;
+  --mm-cyan: #22d3ee;
+  --mm-gain: #00dc82;
+  --mm-loss: #fb7185;
+}
+
+@theme {
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+}
+
+/* larger UI on big screens (rem-based) */
+@media (min-width: 1920px) {
+  html {
+    font-size: 106.25%; /* 17px */
+  }
+}
+
+@theme inline {
+  --shadow-mm: var(--mm-shadow);
+  --color-mm-hero: var(--mm-hero);
+  --color-mm-hero-border: var(--mm-hero-border);
+  --color-mm-inset: var(--mm-inset);
+  --color-mm-sidebar: var(--mm-sidebar);
+  --color-mm-inset-hover: var(--mm-inset-hover);
+  --color-mm-violet: var(--mm-violet);
+  --color-mm-violet-light: var(--mm-violet-light);
+  --color-mm-cyan: var(--mm-cyan);
+  --color-mm-gain: var(--mm-gain);
+  --color-mm-loss: var(--mm-loss);
+  --color-mm-bar-income: var(--mm-bar-income);
+  --color-mm-bar-expense: var(--mm-bar-expense);
+}
+
+@utility mm-inset {
+  background-color: var(--mm-inset);
+}
+
+.mm-label {
+  font-size: 11px;
+  line-height: 1rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ui-text-muted);
+}
+
+/* sticky actions column */
 .pin-actions table tr td:last-child:has(.actions),
 .pin-actions table thead tr th.actions {
   position: sticky;
   right: 0;
   z-index: 10;
-  background-color: var(--color-gray-100);
-}
-
-.dark .pin-actions table tr td:last-child:has(.actions),
-.dark .pin-actions table thead tr th.actions {
-  background-color: color-mix(
-    in srgb,
-    var(--color-gray-800),
-    var(--color-gray-900)
-  );
+  background-color: var(--ui-bg);
 }
 
 .pin-actions table tr:first-child td:last-child:has(.actions)::before {
@@ -42,7 +140,7 @@
   left: 0;
   right: 0;
   height: 1px;
-  background-color: var(--color-neutral-300);
+  background-color: var(--ui-border);
   pointer-events: none;
   z-index: 20;
 }

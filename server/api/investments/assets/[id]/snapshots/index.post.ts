@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
 
   await requireAsset(id, user.id)
 
-  const date = body.date ?? new Date().toISOString().split('T')[0]!
+  const date = body.date ?? todayIso()
 
   await db.transaction(async (tx) => {
     await upsertAssetSnapshot(id, body.value, date, tx)

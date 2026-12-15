@@ -1,12 +1,10 @@
 <script setup lang="ts">
 const store = useBanksStore()
-const { showError, showSuccess } = useToasts()
+const { showError } = useToasts()
+
+const { openBank, confirm } = useModals()
 
 const search = ref('')
-const modalOpen = ref(false)
-const deleteModalOpen = ref(false)
-const deleteLoading = ref(false)
-const bankValue = ref<AppBank | null>(null)
 
 const filteredBanks = computed(() =>
   store.banks.filter((b) =>
@@ -21,40 +19,27 @@ const columns = createColumns<AppBank>(['name'], {
 const actionColumn = createActionColumn<AppBank>('Akcje', [
   {
     edit: true,
-    onClick: (bank) => {
-      bankValue.value = bank
-      modalOpen.value = true
-    },
+    onClick: (bank) => openBank({ row: bank }),
   },
   {
     delete: true,
-    onClick: (bank) => {
-      bankValue.value = bank
-      deleteModalOpen.value = true
-    },
+    onClick: (bank) => confirmDelete(bank),
   },
 ])
 
-const openCreateModal = () => {
-  bankValue.value = null
-  modalOpen.value = true
-}
+const openCreateModal = () => openBank({ row: null })
 
-const handleDelete = async () => {
-  if (!bankValue.value) return
-  deleteLoading.value = true
-
-  try {
-    await store.deleteBank(bankValue.value.id)
-    showSuccess('Instytucja finansowa została usunięta')
-    deleteModalOpen.value = false
-  } catch {
-    showError('Nie udało się usunąć instytucji finansowej')
-  } finally {
-    await modalCloseAnimation()
-    deleteLoading.value = false
-  }
-}
+const confirmDelete = (bank: AppBank) =>
+  confirm({
+    title: `Usuń instytucję '${bank.name}'.`,
+    description:
+      'Czy na pewno chcesz usunąć tę instytucję finansową? Tej operacji nie można cofnąć.',
+    successMessage: 'Instytucja finansowa została usunięta',
+    errorMessage: 'Nie udało się usunąć instytucji finansowej',
+    onConfirm: async () => {
+      await store.deleteBank(bank.id)
+    },
+  })
 
 onMounted(async () => {
   try {
@@ -95,21 +80,6 @@ onMounted(async () => {
           ? 'Ładowanie...'
           : 'Brak instytucji finansowych do wyświetlenia'
       "
-    />
-
-    <!-- MODALS -->
-    <ModalFormBank
-      v-model:open="modalOpen"
-      :row="bankValue"
-      @success="modalOpen = false"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteModalOpen"
-      :title="`Usuń instytucję '${bankValue?.name ?? ''}'.`"
-      description="Czy na pewno chcesz usunąć tę instytucję finansową? Tej operacji nie można cofnąć."
-      :loading="deleteLoading"
-      @confirm="handleDelete"
     />
   </div>
 </template>

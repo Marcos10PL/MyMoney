@@ -2,7 +2,9 @@
   <UContainer class="max-w-sm mx-auto">
     <header class="flex justify-between items-center mb-4 gap-2 pt-14">
       <AppLogo />
-      <UColorModeButton />
+      <UTooltip text="Zmień motyw">
+        <UColorModeButton color="neutral" variant="soft" />
+      </UTooltip>
     </header>
 
     <main>

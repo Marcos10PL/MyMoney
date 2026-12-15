@@ -16,9 +16,13 @@ const resetState = () => {
   mode.value = 'fixed'
 }
 
-watch(open, (val) => {
-  if (val) resetState()
-})
+watch(
+  open,
+  (val) => {
+    if (val) resetState()
+  },
+  { immediate: true }
+)
 
 watch(mode, () => {
   depositAmount.value = null
@@ -193,7 +197,7 @@ const amountFormat: Intl.NumberFormatOptions = {
     v-model:open="open"
     title="Symulator wpłaty"
     :description="portfolio?.name ?? ''"
-    :ui="{ content: 'max-w-[820px]' }"
+    :ui="{ content: 'max-w-205' }"
   >
     <template #body>
       <div
@@ -327,8 +331,9 @@ const amountFormat: Intl.NumberFormatOptions = {
                     :color="rowAfter(entry).isDrifting ? 'warning' : 'neutral'"
                     class="font-mono"
                   >
-                    {{ rowAfter(entry).deviation! > 0 ? '+' : ''
-                    }}{{ formatPercent(rowAfter(entry).deviation!) }} pp
+                    {{
+                      formatSignedPercent(rowAfter(entry).deviation, 1, ' pp')
+                    }}
                   </UBadge>
                   <span v-else class="text-muted">—</span>
                 </td>

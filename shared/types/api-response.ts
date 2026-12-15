@@ -7,6 +7,8 @@ export type AccountStats = {
   incomeSum: number
   expenseSum: number
   isActive: boolean
+  percentage: number | null
+  durationEndDate: string | null
 }
 
 export type Debtor = {
@@ -23,6 +25,7 @@ export type CategoryStat = {
 }
 
 export type DashboardStats = {
+  netWorthHistory: { date: string; value: number }[]
   totals: {
     balance: number
     income: number
@@ -33,7 +36,6 @@ export type DashboardStats = {
   }
   accounts: AccountStats[]
   debtors: Debtor[]
-  banks: Bank[]
   topExpenseCategories: CategoryStat[]
   topIncomeCategories: CategoryStat[]
 }

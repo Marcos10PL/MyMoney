@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {
-  type CalendarDate,
-  getLocalTimeZone,
-  today,
-} from '@internationalized/date'
+import { type CalendarDate, today } from '@internationalized/date'
 
 const model = defineModel<{
   dateFrom: string | undefined
@@ -11,12 +7,7 @@ const model = defineModel<{
 }>()
 
 type Preset =
-  | 'all'
-  | 'today'
-  | 'yesterday'
-  | 'last_week'
-  | 'last_month'
-  | 'custom'
+  'all' | 'today' | 'yesterday' | 'last_week' | 'last_month' | 'custom'
 
 const preset = ref<Preset>('all')
 
@@ -43,7 +34,7 @@ const applyPreset = (value: Preset) => {
     return
   }
 
-  const now = today(getLocalTimeZone())
+  const now = today(APP_TIMEZONE)
 
   const map: Record<
     Exclude<Preset, 'all' | 'custom'>,

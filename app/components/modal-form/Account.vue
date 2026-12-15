@@ -9,9 +9,7 @@ const { row } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{
-  (e: 'success'): void
-}>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const store = useAccountsStore()
 const { showError, showSuccess } = useToasts()
@@ -83,7 +81,7 @@ const onSubmit = async (
       await store.createAccount(event.data)
       showSuccess('Konto zostało dodane')
     }
-    emit('success')
+    emit('close', true)
   } catch {
     showError(
       row ? 'Nie udało się zaktualizować konta' : 'Nie udało się dodać konta'
@@ -139,7 +137,10 @@ const onSubmit = async (
             :step="0.01"
             :min="0"
             :max="100"
-            :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+            :format-options="{
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }"
           />
         </div>
 

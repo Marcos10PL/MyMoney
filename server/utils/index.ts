@@ -13,44 +13,41 @@ export const getEventContext = (event: H3Event) => {
   return event.context.userSession
 }
 
+const INFLOW_TYPES: AppTransactionType[] = [
+  TRANSACTION_TYPES.INCOME,
+  TRANSACTION_TYPES.LOAN_RETURNED,
+  TRANSACTION_TYPES.INVESTMENT_SELL,
+]
+const OUTFLOW_TYPES: AppTransactionType[] = [
+  TRANSACTION_TYPES.EXPENSE,
+  TRANSACTION_TYPES.LOAN_GIVEN,
+  TRANSACTION_TYPES.INVESTMENT_BUY,
+]
+
+export const balanceDeltaSql = sql`case
+  when ${inArray(transactions.type, INFLOW_TYPES)} then ${transactions.amount}
+  when ${inArray(transactions.type, OUTFLOW_TYPES)} then -${transactions.amount}
+  when ${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} then
+    case when ${transactions.toAccountId} is null
+      then ${transactions.amount} else -${transactions.amount} end
+  else 0
+end`
+
 export const computeAccountBalances = async (
   userId: string
 ): Promise<Record<string, number>> => {
-  const userTransactions = await db
-    .select()
+  const rows = await db
+    .select({
+      accountId: transactions.accountId,
+      balance: sql<string>`sum(${balanceDeltaSql})`,
+    })
     .from(transactions)
     .where(eq(transactions.userId, userId))
+    .groupBy(transactions.accountId)
 
-  const balances: Record<string, number> = {}
-
-  for (const tx of userTransactions) {
-    const amount = parseFloat(tx.amount) || 0
-    const accId = tx.accountId
-
-    if (!balances[accId]) balances[accId] = 0
-
-    if (tx.type === TRANSACTION_TYPES.INCOME) {
-      balances[accId] += amount
-    } else if (tx.type === TRANSACTION_TYPES.EXPENSE) {
-      balances[accId] -= amount
-    } else if (tx.type === TRANSACTION_TYPES.LOAN_GIVEN) {
-      balances[accId] -= amount
-    } else if (tx.type === TRANSACTION_TYPES.LOAN_RETURNED) {
-      balances[accId] += amount
-    } else if (tx.type === TRANSACTION_TYPES.TRANSFER) {
-      if (tx.toAccountId) {
-        balances[accId] -= amount
-      } else {
-        balances[accId] += amount
-      }
-    } else if (tx.type === TRANSACTION_TYPES.INVESTMENT_BUY) {
-      balances[accId] -= amount
-    } else if (tx.type === TRANSACTION_TYPES.INVESTMENT_SELL) {
-      balances[accId] += amount
-    }
-  }
-
-  return balances
+  return Object.fromEntries(
+    rows.map((r) => [r.accountId, parseFloat(r.balance) || 0])
+  )
 }
 
 export const upsertAssetSnapshot = async (
@@ -59,7 +56,7 @@ export const upsertAssetSnapshot = async (
   date?: string,
   dbOrTx: DB = db
 ): Promise<void> => {
-  const d = date ?? new Date().toISOString().split('T')[0]!
+  const d = date ?? todayIso()
   await dbOrTx
     .insert(assetSnapshots)
     .values({ assetId, value: String(value), date: d })
@@ -331,25 +328,6 @@ export const validateGainWeight = async (
       message: 'Total gain weight across portfolios cannot exceed 100%',
     })
   }
-}
-
-export const NONE_KEY = '__none__'
-
-export const categoryStats = (
-  map: Map<string, number>,
-  categoriesMap: Record<string, string>,
-  total: number
-): CategoryStat[] => {
-  return [...map.entries()]
-    .filter(([id]) => id !== NONE_KEY)
-    .map(([id, amount]) => ({
-      categoryId: id,
-      name: categoriesMap[id] ?? 'Bez kategorii',
-      total: amount,
-      percent: total > 0 ? (amount / total) * 100 : 0,
-    }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 10)
 }
 
 export const modalCloseAnimation = () =>

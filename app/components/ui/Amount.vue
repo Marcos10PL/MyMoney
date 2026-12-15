@@ -1,16 +1,20 @@
 <script setup lang="ts">
 const { hideAmounts } = storeToRefs(useUiStore())
 
-const { value } = defineProps<{
+const { value, compact } = defineProps<{
   value?: number | null
   options?: Parameters<typeof formatCurrency>[1]
+  compact?: boolean
 }>()
 </script>
 
 <template>
   <span
     v-if="hideAmounts"
-    class="inline-block h-[1.1em] bg-muted align-middle w-[4.5em] rounded-md"
+    class="inline-block h-[1.1em] bg-accented align-middle w-[4.5em] rounded-md"
   ></span>
-  <span v-else>{{ formatCurrency(value, options) }}</span>
+  <span v-else-if="compact" class="tabular-nums">{{
+    formatCompact(value, { signed: options?.signed })
+  }}</span>
+  <span v-else class="tabular-nums">{{ formatCurrency(value, options) }}</span>
 </template>

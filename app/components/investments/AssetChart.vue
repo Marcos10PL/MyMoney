@@ -255,18 +255,17 @@ const options = computed(() => ({
         <div
           class="font-mono text-xs"
           :class="
-            periodStats.gain > 0
-              ? 'text-success'
-              : periodStats.gain < 0
-                ? 'text-error'
-                : 'text-muted'
+            trendClass(periodStats.gain, 2, ['text-success', 'text-error'])
           "
         >
-          {{ periodStats.gain >= 0 ? '+' : '−'
-          }}{{ formatCurrency(Math.abs(periodStats.gain)) }}
+          {{
+            formatCurrency(periodStats.gain, {
+              includeZero: true,
+              signed: true,
+            })
+          }}
           <span v-if="periodStats.gainPct !== null">
-            ({{ periodStats.gainPct > 0 ? '+' : ''
-            }}{{ formatNumber(periodStats.gainPct) }}%)
+            ({{ formatSignedPercent(periodStats.gainPct) }})
           </span>
         </div>
       </div>

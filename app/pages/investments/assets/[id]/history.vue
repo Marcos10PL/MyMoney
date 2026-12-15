@@ -14,8 +14,7 @@ const snapshots = computed(() => perf.value?.snapshots ?? [])
 const txs = computed(() => perf.value?.transactions ?? [])
 const yearlyPerf = useYearlyPerf(snapshots, txs)
 
-const valueModal = ref(false)
-const editRow = ref<AssetSnapshot | null>(null)
+const { openAssetValue } = useModals()
 const historyRef = useTemplateRef<{ refresh: () => void }>('historyRef')
 
 const historyOpen = ref(false)
@@ -26,22 +25,14 @@ const toggleHistory = () => {
   if (!historyLoaded.value && historyOpen.value) historyLoaded.value = true
 }
 
-const openAdd = () => {
-  editRow.value = null
-  valueModal.value = true
-}
-
-const openEdit = (row: AssetSnapshot) => {
-  editRow.value = row
-  valueModal.value = true
-}
-
-const onValueSuccess = async () => {
-  valueModal.value = false
+const openValue = async (row: AssetSnapshot | null) => {
+  if (!(await openAssetValue({ assetId: id, row }))) return
   await refresh()
   historyRef.value?.refresh()
   assetsStore.fetchAssets({ force: true })
 }
+const openAdd = () => openValue(null)
+const openEdit = (row: AssetSnapshot) => openValue(row)
 
 const onHistoryChange = async () => {
   await refresh()
@@ -94,12 +85,5 @@ provide(assetDetailLayoutKey, {
         />
       </div>
     </div>
-
-    <ModalFormAssetValue
-      v-model:open="valueModal"
-      :asset-id="id"
-      :row="editRow"
-      @success="onValueSuccess"
-    />
   </WrappersAssetDetail>
 </template>

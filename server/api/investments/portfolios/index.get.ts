@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
       success: true,
       message: 'Portfolios fetched successfully',
       data: [],
-    } satisfies APIResponse<Portfolio[]>
+    } satisfies APIResponse<PortfolioListItem[]>
   }
 
   const portfolioIds = userPortfolios.map((p) => p.id)
@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
 
   const assetIds = paRows.flatMap((r) => (r.assets ? [r.assets.id] : []))
 
-  const [assetAccountLinks, accountBalances, costBasisByAsset] =
+  const [assetAccountLinks, accountBalances, costBasisByAsset, perfSources] =
     await Promise.all([
       assetIds.length > 0
         ? db
@@ -44,6 +44,7 @@ export default defineEventHandler(async (event) => {
         : Promise.resolve([]),
       computeAccountBalances(user.id),
       getAssetsCostBasis(assetIds, user.id),
+      loadPerformanceSources(assetIds, user.id),
     ])
 
   const linkedAccountIdsByAsset = new Map<string, string[]>()
@@ -123,8 +124,23 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     message: 'Portfolios fetched successfully',
-    data: userPortfolios.map((portfolio) =>
-      mapPortfolioToDTO(portfolio, paByPortfolio.get(portfolio.id) ?? [])
-    ),
-  } satisfies APIResponse<Portfolio[]>
+    data: userPortfolios.map((portfolio) => {
+      const entries = paByPortfolio.get(portfolio.id) ?? []
+      const proportions = portfolioProportions(
+        entries.map((e) => e.pa),
+        {
+          currentValueByAsset,
+          costBasisByAsset,
+          explicitByValue: explicitAllocByAsset,
+          explicitByCost: explicitAllocByAssetCost,
+        }
+      )
+      return {
+        ...mapPortfolioToDTO(portfolio, entries),
+        sparkline: gainSeries(
+          buildPortfolioPerformance(perfSources, proportions)
+        ),
+      }
+    }),
+  } satisfies APIResponse<PortfolioListItem[]>
 })

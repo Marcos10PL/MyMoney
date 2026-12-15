@@ -15,15 +15,11 @@ export const loginFieldSchema = z
 
 export const idFieldSchema = z.uuid('Pole jest wymagane')
 
-const twoDecimals = (v: number) =>
-  Math.abs(v * 100 - Math.round(v * 100)) < 1e-9
-const TWO_DECIMALS_MSG = 'Maksymalnie 2 miejsca po przecinku'
-
-export const decimalFieldSchema = (min = 0, max?: number) => {
+export const decimalFieldSchema = (min = 0, max?: number, scale = 2) => {
   const number = z.number('Pole jest wymagane')
   return (max != null ? number.min(min).max(max) : number.min(min)).refine(
-    twoDecimals,
-    TWO_DECIMALS_MSG
+    (v) => hasMaxDecimals(v, scale),
+    `Maksymalnie ${scale} ${plural(scale, ['miejsce', 'miejsca', 'miejsc'])} po przecinku`
   )
 }
 

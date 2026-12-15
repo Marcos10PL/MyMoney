@@ -183,7 +183,9 @@ export const investmentBuySchema = z.object({
   assetId: idFieldSchema,
   accountId: idFieldSchema,
   amount: decimalFieldSchema(0.01, VALIDATION.TRANSACTION_AMOUNT_MAX),
-  quantity: decimalFieldSchema(0.000001, 999999999).optional().nullable(),
+  quantity: decimalFieldSchema(0.000001, VALIDATION.QUANTITY_MAX, 6)
+    .optional()
+    .nullable(),
   date: z.iso.datetime('Data jest wymagana'),
   name: textFieldSchema(
     VALIDATION.TRANSACTION_NAME_MIN_LENGTH,

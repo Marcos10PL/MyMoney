@@ -11,7 +11,7 @@ const { portfolioId, row, assets, portfolios } = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ (e: 'success'): void }>()
+const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const { showError, showSuccess } = useToasts()
 
@@ -79,7 +79,7 @@ const currentEntryAmount = computed(() => {
   return row.allocatedAmount != null ? parseFloat(row.allocatedAmount) : 0
 })
 const inputMax = computed(() =>
-  Math.max(freeToAllocate.value, currentEntryAmount.value)
+  floorTo(Math.max(freeToAllocate.value, currentEntryAmount.value))
 )
 
 const displayFree = computed(() => {
@@ -130,7 +130,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       })
       showSuccess('Aktywo zostało dodane do portfela')
     }
-    emit('success')
+    emit('close', true)
   } catch (e) {
     const status = returnErrorStatus(e)
     if (status === 409) {
@@ -269,7 +269,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           "
           :required="false"
           :min="0"
-          :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+          :format-options="{
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }"
           placeholder="puste = cała nieprzydzielona kwota"
           :max="inputMax"
         />
@@ -282,7 +285,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
             :required="false"
             :min="0"
             :max="100"
-            :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+            :format-options="{
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }"
             placeholder="np. 40"
           />
           <UiInputNumber
@@ -292,7 +298,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
             :required="false"
             :min="0"
             :max="100"
-            :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+            :format-options="{
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }"
             placeholder="np. 3"
           />
         </div>
@@ -304,7 +313,10 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           :required="false"
           :min="0"
           :max="100"
-          :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
+          :format-options="{
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }"
           placeholder="puste = proporcjonalnie do wartości"
         />
 

@@ -8,58 +8,32 @@ const id = route.params.id as string
 const assetsStore = useAssetsStore()
 onMounted(() => assetsStore.fetchAssets())
 
-const { showError, showSuccess } = useToasts()
-
 const { data, pending, refresh } = useLazyFetch<APIResponse<AssetPurchase[]>>(
   `/api/investments/assets/${id}/purchases`
 )
 
-const buyModal = ref(false)
-const editRow = ref<AssetPurchase | null>(null)
+const { openInvestmentBuy, confirm } = useModals()
 
-const openCreate = () => {
-  editRow.value = null
-  buyModal.value = true
-}
-
-const openEdit = (row: AssetPurchase) => {
-  editRow.value = row
-  buyModal.value = true
-}
-
-const onBuySuccess = async () => {
-  buyModal.value = false
+const openBuy = async (row: AssetPurchase | null) => {
+  if (!(await openInvestmentBuy({ preselectedAssetId: id, row }))) return
   await refresh()
   assetsStore.fetchAssets({ force: true })
 }
+const openCreate = () => openBuy(null)
+const openEdit = (row: AssetPurchase) => openBuy(row)
 
-const deleteModal = ref(false)
-const deleteRow = ref<AssetPurchase | null>(null)
-const deleteLoading = ref(false)
-
-const openDelete = (row: AssetPurchase) => {
-  deleteRow.value = row
-  deleteModal.value = true
-}
-
-const handleDelete = async () => {
-  if (!deleteRow.value) return
-  deleteLoading.value = true
-  try {
-    await $fetch(`/api/transactions/${deleteRow.value.id}`, {
-      method: 'DELETE',
-    })
-    showSuccess('Transakcja została usunięta')
-    deleteModal.value = false
-    await refresh()
-    assetsStore.fetchAssets({ force: true })
-  } catch {
-    showError('Nie udało się usunąć transakcji')
-  } finally {
-    await modalCloseAnimation()
-    deleteLoading.value = false
-  }
-}
+const openDelete = (row: AssetPurchase) =>
+  confirm({
+    title: `Usuń transakcję '${row.name}'?`,
+    description: 'Tej operacji nie można cofnąć.',
+    successMessage: 'Transakcja została usunięta',
+    errorMessage: 'Nie udało się usunąć transakcji',
+    onConfirm: async () => {
+      await $fetch(`/api/transactions/${row.id}`, { method: 'DELETE' })
+      await refresh()
+      assetsStore.fetchAssets({ force: true })
+    },
+  })
 
 const columns = [
   ...createColumns<AssetPurchase>(
@@ -119,21 +93,6 @@ provide(assetDetailLayoutKey, {
       :loading="pending"
       :empty="pending ? 'Ładowanie…' : 'Brak transakcji dla tego aktywa'"
       class="mt-4"
-    />
-
-    <ModalFormInvestmentBuy
-      v-model:open="buyModal"
-      :preselected-asset-id="id"
-      :row="editRow"
-      @success="onBuySuccess"
-    />
-
-    <UiConfirmModal
-      v-model:open="deleteModal"
-      :title="`Usuń transakcję '${deleteRow?.name ?? ''}'?`"
-      description="Tej operacji nie można cofnąć."
-      :loading="deleteLoading"
-      @confirm="handleDelete"
     />
   </WrappersAssetDetail>
 </template>
