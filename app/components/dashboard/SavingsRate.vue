@@ -9,9 +9,7 @@ const {
   loading?: boolean
 }>()
 
-const rate = computed(() =>
-  income > 0 ? ((income - expense) / income) * 100 : 0
-)
+const rate = computed(() => savingsRate(income, expense) ?? 0)
 const kept = computed(() => Math.min(Math.max(Math.round(rate.value), 0), 100))
 const spent = computed(() => 100 - kept.value)
 const overspent = computed(() => rate.value < 0 || (income <= 0 && expense > 0))
@@ -20,9 +18,9 @@ const { addTransaction } = useModals()
 </script>
 
 <template>
-  <DashboardPanel title="Stopa oszczędności">
+  <UiPanel title="Stopa oszczędności">
     <USkeleton v-if="loading" class="flex-1 min-h-25.5 rounded-xl" />
-    <DashboardAddTile
+    <UiAddTile
       v-else-if="empty"
       label="Dodaj pierwszą transakcję"
       class="flex-1 min-h-25.5"
@@ -78,5 +76,5 @@ const { addTransaction } = useModals()
         <span v-else class="text-mm-loss">Wydajesz więcej, niż zarabiasz</span>
       </div>
     </div>
-  </DashboardPanel>
+  </UiPanel>
 </template>

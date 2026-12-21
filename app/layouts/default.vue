@@ -1,5 +1,19 @@
 <script setup lang="ts">
-import type { BreadcrumbItem } from '@nuxt/ui'
+const preferences = usePreferencesStore()
+await useAsyncData('preferences', () => preferences.load().then(() => true))
+
+const colorMode = useColorMode()
+onMounted(() => {
+  const stored = preferences.preferences.theme
+  if (stored && colorMode.preference !== stored) colorMode.preference = stored
+  watch(
+    () => colorMode.preference,
+    (theme) => {
+      if (theme === 'light' || theme === 'dark' || theme === 'system')
+        preferences.set('theme', theme)
+    }
+  )
+})
 
 const savedOpen = useCookie<boolean>('sidebar-open', {
   default: () => true,
@@ -12,6 +26,7 @@ watch(open, (value) => {
   if (isDesktop()) savedOpen.value = value
 })
 const route = useRoute()
+const { addTransaction } = useModals()
 
 useHead({
   htmlAttrs: { class: 'h-full overflow-hidden' },
@@ -24,32 +39,6 @@ watch(
     if (import.meta.client && !isDesktop()) open.value = false
   }
 )
-
-const SEGMENT_LABELS: Record<string, string> = {
-  investments: 'Inwestycje',
-  ...Object.fromEntries(
-    NAV_ITEMS.map((item) => [item.to.split('/').pop(), item.label])
-  ),
-}
-
-const breadcrumbs = computed<BreadcrumbItem[]>(() => {
-  const segments = route.path.split('/').filter(Boolean)
-  if (segments.length === 0) return []
-
-  const items: BreadcrumbItem[] = [
-    { label: 'Przegląd', icon: 'i-lucide-house', to: LINKS.DASHBOARD },
-  ]
-  segments.forEach((seg, i) => {
-    const to = '/' + segments.slice(0, i + 1).join('/')
-    const isLast = i === segments.length - 1
-    items.push({
-      label: SEGMENT_LABELS[seg] ?? 'Szczegóły',
-      // /investments has no page of its own
-      to: isLast || seg === 'investments' ? undefined : to,
-    })
-  })
-  return items
-})
 </script>
 
 <template>
@@ -60,23 +49,29 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
       <div
         class="lg:hidden h-14 shrink-0 flex items-center gap-3 px-4 border-b border-default"
       >
-        <UButton
-          icon="i-lucide-panel-left"
-          color="neutral"
-          variant="ghost"
-          aria-label="Otwórz menu"
-          @click="open = !open"
-        />
-        <AppLogo :size="26" />
+        <NuxtLink :to="LINKS.DASHBOARD" aria-label="MyMoney – przegląd">
+          <AppLogo :size="26" />
+        </NuxtLink>
+        <div class="ms-auto flex gap-1">
+          <UiIconButton
+            icon="i-lucide-plus"
+            label="Dodaj transakcję"
+            class="max-sm:p-2"
+            @click="addTransaction()"
+          />
+          <UiIconButton
+            icon="i-lucide-menu"
+            label="Otwórz menu"
+            class="max-sm:p-2"
+            color="neutral"
+            variant="ghost"
+            @click="open = !open"
+          />
+        </div>
       </div>
 
       <main class="flex-1 overflow-y-auto layout-main">
         <div class="@container/main px-4 py-5 md:px-8 md:py-7">
-          <UBreadcrumb
-            v-if="breadcrumbs.length"
-            :items="breadcrumbs"
-            class="mb-5"
-          />
           <slot />
         </div>
       </main>

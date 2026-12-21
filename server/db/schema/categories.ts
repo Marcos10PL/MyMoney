@@ -1,5 +1,4 @@
 import {
-  type AnyPgColumn,
   index,
   pgEnum,
   pgTable,
@@ -21,9 +20,6 @@ export const categories = pgTable(
       .notNull()
       .references(() => users.id),
 
-    // for future
-    parentId: uuid('parent_id').references((): AnyPgColumn => categories.id),
-
     name: text('name').notNull(),
     type: categoryTypeEnum('type').notNull(),
 
@@ -37,7 +33,6 @@ export const categories = pgTable(
   },
   (t) => [
     index('categories_user_id_idx').on(t.userId),
-    index('categories_parent_id_idx').on(t.parentId),
     index('categories_type_idx').on(t.type),
     unique('categories_user_id_name_type_unique').on(t.userId, t.name, t.type),
   ]

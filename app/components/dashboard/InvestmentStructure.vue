@@ -1,48 +1,35 @@
 <script setup lang="ts">
+const { investments, loading = false } = defineProps<{
+  investments?: DashboardStats['investments']
+  loading?: boolean
+}>()
 const { hideAmounts } = storeToRefs(useUiStore())
 const { openAsset } = useModals()
 
 const addAsset = async () => {
-  if (await openAsset({ row: null }))
-    await refreshNuxtData(['dashboard-assets', DASHBOARD_STATS_KEY])
+  if (await openAsset({ row: null })) await refreshNuxtData(DASHBOARD_STATS_KEY)
 }
 
-const { data, pending } = useLazyFetch('/api/investments/assets', {
-  key: 'dashboard-assets',
-  transform: (res) => res.data,
-})
-
-const assets = computed(() => data.value ?? [])
-
 const groups = computed(() => {
-  const map = new Map<AppAssetType, number>()
-  for (const a of assets.value) {
-    if (a.currentValue <= 0) continue
-    map.set(a.type, (map.get(a.type) ?? 0) + a.currentValue)
-  }
-  const total = [...map.values()].reduce((s, v) => s + v, 0)
-  return [...map.entries()]
-    .map(([type, value]) => ({
+  const list = investments?.byType ?? []
+  const total = sumBy(list, (g) => g.value)
+  return list
+    .map(({ type, value }) => ({
       type,
       value,
-      percent: total > 0 ? (value / total) * 100 : 0,
+      percent: percentOf(value, total) ?? 0,
       ...ASSET_TYPE_META[type],
     }))
     .sort((a, b) => b.value - a.value)
 })
 
-const totalValue = computed(() => groups.value.reduce((s, g) => s + g.value, 0))
+const totalValue = computed(() => sumBy(groups.value, (g) => g.value))
 
-const withCost = computed(() => assets.value.filter((a) => a.costBasis > 0))
-const boughtCost = computed(() =>
-  withCost.value.reduce((s, a) => s + a.costBasis, 0)
-)
-const result = computed(() => withCost.value.reduce((s, a) => s + a.profit, 0))
+const boughtCost = computed(() => investments?.costBasis ?? 0)
+const result = computed(() => investments?.gain ?? 0)
 const totalCost = computed(() => totalValue.value - result.value)
 
-const resultPercent = computed(() =>
-  boughtCost.value > 0 ? (result.value / boughtCost.value) * 100 : null
-)
+const resultPercent = computed(() => percentOf(result.value, boughtCost.value))
 
 const R = 38
 const C = 2 * Math.PI * R
@@ -63,12 +50,41 @@ const segments = computed(() => {
 </script>
 
 <template>
-  <DashboardPanel
+  <UiPanel
     title="Struktura inwestycji"
     link-label="Wszystkie"
     :link-to="LINKS.ASSETS"
   >
-    <USkeleton v-if="pending && !data" class="flex-1 min-h-40 rounded-xl" />
+    <template v-if="loading">
+      <div class="flex-1 flex flex-col @md:flex-row items-center gap-6">
+        <div
+          class="size-36 shrink-0 rounded-full border-13 border-(--ui-bg-elevated) animate-pulse"
+        />
+        <ul class="flex-1 w-full grid gap-y-2">
+          <li
+            v-for="i in 4"
+            :key="i"
+            class="grid grid-cols-[1fr_auto_3rem] items-center gap-3"
+          >
+            <UiSkeletonText class="text-sm" width="w-28" />
+            <UiSkeletonText class="text-caption" width="w-14" />
+            <UiSkeletonText class="text-sm font-bold justify-end" width="w-8" />
+          </li>
+        </ul>
+      </div>
+      <div
+        class="flex justify-between gap-6 border-t border-default mt-5 pt-4 shrink-0"
+      >
+        <div
+          v-for="i in 3"
+          :key="i"
+          class="flex flex-col even:items-center last:items-end"
+        >
+          <UiSkeletonText class="text-caption" width="w-14" />
+          <UiSkeletonText class="font-bold" width="w-20" />
+        </div>
+      </div>
+    </template>
 
     <template v-else-if="groups.length">
       <div class="flex-1 flex flex-col @md:flex-row items-center gap-6">
@@ -106,8 +122,10 @@ const segments = computed(() => {
               <UiAmount :value="totalValue" compact />
             </p>
             <p class="text-muted text-xs">
-              {{ assets.length }}
-              {{ plural(assets.length, ['aktywo', 'aktywa', 'aktywów']) }}
+              {{ investments?.count ?? 0 }}
+              {{
+                plural(investments?.count ?? 0, ['aktywo', 'aktywa', 'aktywów'])
+              }}
             </p>
           </div>
         </div>
@@ -152,13 +170,13 @@ const segments = computed(() => {
           </p>
         </div>
         <div class="text-center">
-          <p class="text-caption text-muted">Koszt nabycia</p>
+          <p class="text-caption text-muted">Wkład</p>
           <p class="font-bold text-highlighted">
             <UiAmount :value="totalCost" :options="{ fractionDigits: 0 }" />
           </p>
         </div>
         <div class="text-right">
-          <p class="text-caption text-muted">Wynik</p>
+          <p class="text-caption text-muted">Zwrot</p>
           <p class="font-bold" :class="trendClass(result, 0)">
             <UiAmount
               :value="result"
@@ -175,12 +193,12 @@ const segments = computed(() => {
       </div>
     </template>
 
-    <DashboardAddTile
+    <UiAddTile
       v-else
       label="Dodaj pierwsze aktywo"
       hint="obligacje, ETF, złoto, gotówka…"
       class="flex-1 min-h-40"
       @click="addAsset"
     />
-  </DashboardPanel>
+  </UiPanel>
 </template>

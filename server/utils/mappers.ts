@@ -1,22 +1,11 @@
 export const mapAssetToDTO = (
   asset: AppAsset,
-  linkedAccounts: Array<AppAccount & { bankName: string | null }>,
-  accountBalances: Record<string, number>,
-  costBasis = 0
+  costBasis: number,
+  sparkline: number[]
 ): Asset => {
-  const manual = parseFloat(asset.value) || 0
-  const accountsSum =
-    linkedAccounts.length > 0
-      ? linkedAccounts.reduce(
-          (sum, acc) => sum + (accountBalances[acc.id] ?? 0),
-          0
-        )
-      : 0
-  const currentValue =
-    manual > 0 ? manual : accountsSum > 0 ? accountsSum : costBasis
-
+  const currentValue = assetValue(asset, costBasis)
   const profit = costBasis > 0 ? currentValue - costBasis : 0
-  const profitPercent = costBasis > 0 ? (profit / costBasis) * 100 : null
+  const profitPercent = percentOf(profit, costBasis)
 
   return {
     id: asset.id,
@@ -24,130 +13,34 @@ export const mapAssetToDTO = (
     type: asset.type,
     currency: asset.currency,
     description: asset.description,
-    createdAt: new Date(asset.createdAt),
-    updatedAt: new Date(asset.updatedAt),
-    accounts: linkedAccounts.map((a) => ({
-      id: a.id,
-      name: a.name,
-      bankName: a.bankName,
-    })),
+    createdAt: asset.createdAt.toISOString(),
+    updatedAt: asset.updatedAt.toISOString(),
     currentValue,
     costBasis,
     profit,
     profitPercent,
+    sparkline,
   }
-}
-
-const getEffectiveValue = (
-  pa: AppPortfolioAsset,
-  currentValue: number,
-  costBasis: number,
-  remainingValue: number
-): number => {
-  if (pa.allocatedAmount === null) return remainingValue
-  const raw = parseFloat(pa.allocatedAmount) || 0
-  return toValueEquivalent(raw, pa.allocationMode, costBasis, currentValue)
 }
 
 export const mapPortfolioToDTO = (
-  portfolio: AppPortfolio,
-  entries: Array<{
-    pa: AppPortfolioAsset
-    asset: AppAsset
-    currentValue: number
-    remainingValue: number
-    costBasis: number
-    overAllocatedBy: number | null
-  }>
-): Portfolio => {
-  const totalValue = entries.reduce(
-    (sum, { pa, currentValue, remainingValue, costBasis }) =>
-      sum + getEffectiveValue(pa, currentValue, costBasis, remainingValue),
-    0
-  )
-
-  let totalCostBasis = 0
-  let totalGain = 0
-
-  const assets: PortfolioAssetEntry[] = entries.map(
-    ({
-      pa,
-      asset,
-      currentValue,
-      remainingValue,
-      costBasis,
-      overAllocatedBy,
-    }) => {
-      const effectiveValue = getEffectiveValue(
-        pa,
-        currentValue,
-        costBasis,
-        remainingValue
-      )
-      const proportion = currentValue > 0 ? effectiveValue / currentValue : 1
-      let entryCostBasis: number
-      let entryGain: number
-      if (pa.gainWeight !== null) {
-        const w = Math.max(0, Math.min(100, parseFloat(pa.gainWeight))) / 100
-        const totalAssetGain = costBasis > 0 ? currentValue - costBasis : 0
-        entryCostBasis = w * costBasis
-        entryGain = w * totalAssetGain
-      } else {
-        entryCostBasis = proportion * costBasis
-        entryGain = entryCostBasis > 0 ? effectiveValue - entryCostBasis : 0
-      }
-      totalCostBasis += entryCostBasis
-      totalGain += entryGain
-      const entryGainPercent =
-        entryCostBasis > 0 ? (entryGain / entryCostBasis) * 100 : null
-
-      const actualPercent =
-        totalValue > 0 ? (effectiveValue / totalValue) * 100 : 0
-      const target =
-        pa.targetPercent !== null ? parseFloat(pa.targetPercent) : null
-      const maxDev =
-        pa.maxDeviation !== null ? parseFloat(pa.maxDeviation) : null
-      const drift = target !== null ? actualPercent - target : null
-      const isDrifting =
-        drift !== null && maxDev !== null && Math.abs(drift) > maxDev
-
-      return {
-        id: pa.id,
-        asset: { id: asset.id, name: asset.name, type: asset.type },
-        allocatedAmount: pa.allocatedAmount,
-        allocationMode: pa.allocationMode,
-        targetPercent: pa.targetPercent,
-        maxDeviation: pa.maxDeviation,
-        gainWeight: pa.gainWeight,
-        effectiveValue,
-        costBasis: entryCostBasis,
-        gain: entryGain,
-        gainPercent: entryGainPercent,
-        actualPercent,
-        drift,
-        isDrifting,
-        overAllocatedBy: pa.allocatedAmount !== null ? overAllocatedBy : null,
-      }
-    }
-  )
-
-  return {
-    id: portfolio.id,
-    name: portfolio.name,
-    description: portfolio.description,
-    createdAt: new Date(portfolio.createdAt),
-    updatedAt: new Date(portfolio.updatedAt),
-    assets,
-    totalValue,
-    totalCostBasis,
-    totalGain,
-  }
-}
+  portfolio: AppPortfolio
+): Pick<
+  Portfolio,
+  'id' | 'name' | 'description' | 'createdAt' | 'updatedAt'
+> => ({
+  id: portfolio.id,
+  name: portfolio.name,
+  description: portfolio.description,
+  createdAt: portfolio.createdAt.toISOString(),
+  updatedAt: portfolio.updatedAt.toISOString(),
+})
 
 export const mapAccountToDTO = (
   account: AppAccount,
   bank: AppBank | null,
-  balance = 0
+  balance = 0,
+  usageCount = 0
 ): Account => {
   return {
     id: account.id,
@@ -160,24 +53,25 @@ export const mapAccountToDTO = (
     name: account.name,
     description: account.description,
     type: account.type,
-    percentage: account.percentage !== null ? String(account.percentage) : null,
-    isFree: account.isFree,
-    conditions: account.conditions,
-    startDate: new Date(account.startDate),
-    duration: account.duration,
-    durationEndDate: account.durationEndDate
-      ? new Date(account.durationEndDate)
-      : null,
+    endDate: account.endDate ? utcDay(account.endDate) : null,
     isActive: account.isActive,
     balance,
+    usageCount,
   }
 }
 
-export const mapCategoryToDTO = (category: AppCategory): Category => {
+export const mapCategoryToDTO = (
+  category: AppCategory,
+  usage: CategoryUsage = {
+    usageCount: 0,
+    transactionsCount: 0,
+  }
+): Category => {
   return {
     id: category.id,
     name: category.name,
     type: category.type,
+    ...usage,
   }
 }
 
@@ -194,24 +88,25 @@ export const mapTransactionToDTO = (
   category: AppCategory | null,
   toAccount: AppAccount | null,
   transaction: AppTransaction | null,
-  asset: AppAsset | null = null
+  asset: AppAsset | null = null,
+  accountBanks: { account?: AppBank | null; toAccount?: AppBank | null } = {}
 ): Transaction => {
   return {
     id: tx.id,
     type: tx.type,
     amount: tx.amount,
-    quantity: tx.quantity,
     description: tx.description,
     name: tx.name,
     counterparty: tx.counterparty,
 
-    date: new Date(tx.date),
-    updatedAt: new Date(tx.updatedAt),
-    createdAt: new Date(tx.createdAt),
+    date: utcDay(tx.date),
+    updatedAt: tx.updatedAt.toISOString(),
+    createdAt: tx.createdAt.toISOString(),
 
     account: {
       id: account.id,
       name: account.name,
+      bankName: accountBanks.account?.name ?? null,
     },
 
     category: category
@@ -224,6 +119,7 @@ export const mapTransactionToDTO = (
       ? {
           id: toAccount.id,
           name: toAccount.name,
+          bankName: accountBanks.toAccount?.name ?? null,
         }
       : null,
     transaction: transaction

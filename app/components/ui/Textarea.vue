@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { TextareaProps } from '@nuxt/ui'
 
-const { size = 'md' } = defineProps<{
+defineProps<{
   label: string
   name: string
   placeholder?: string
   rows?: number
   required?: boolean
   size?: TextareaProps['size']
+  disabled?: boolean
 }>()
 
 const model = defineModel<string>()
@@ -21,6 +22,7 @@ const model = defineModel<string>()
       :placeholder
       :rows="rows ?? 5"
       :size
+      :disabled
     />
   </UFormField>
 </template>

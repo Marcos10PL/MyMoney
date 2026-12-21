@@ -1,10 +1,9 @@
-import { createTransactionBodySchema } from '~~/server/schema/body'
+import { transactionSchema } from '#shared/schemas'
 
 export default defineEventHandler(async (event) => {
-  const { user } = getEventContext(event)
-  const body = await readValidatedBody(event, createTransactionBodySchema.parse)
+  const body = await readValidatedBody(event, transactionSchema.parse)
 
-  await createTransaction(user.id, body)
+  await createTransaction(userScope(event), body)
 
   return {
     success: true,

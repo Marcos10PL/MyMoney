@@ -1,123 +1,73 @@
 <script setup lang="ts">
-import { assetSchema } from '~/schemas'
-import type { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
+import type { FormState } from '~/utils/validation'
+import { assetSchema, type AssetBody } from '#shared/schemas'
 
-const { row } = defineProps<{
+const { row, type } = defineProps<{
   row: Asset | null
+  type?: AppAssetType
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
-const { showError, showSuccess } = useToasts()
-
-type Schema = z.output<typeof assetSchema>
-
-const setDefaults = (): Schema => ({
-  accountIds: row?.accounts.map((a) => a.id) ?? [],
+const state = reactive<FormState<typeof assetSchema>>({
   name: row?.name ?? '',
-  type: row?.type ?? ASSET_TYPES.OTHER,
-  value: row?.currentValue ?? 0,
-  currency: row?.currency ?? 'PLN',
+  type: row?.type ?? type ?? ASSET_TYPES.ETF,
+  currency: row?.currency ?? DEFAULT_CURRENCY,
   description: row?.description ?? '',
 })
 
-const state = reactive<Schema>(setDefaults())
-watch(open, () => Object.assign(state, setDefaults()), { immediate: true })
+const typeTiles = (Object.keys(ASSET_TYPE_META) as AppAssetType[]).map(
+  (value) => ({
+    value,
+    label: ASSET_TYPE_META[value].label,
+    icon: ASSET_TYPE_META[value].icon,
+    boxStyle: assetTypeBox(value),
+  })
+)
 
-const accountsStore = useAccountsStore()
-
-const linkedAccounts = computed(() => state.accountIds.length > 0)
-
-const selectedTotal = computed(() => {
-  if (!linkedAccounts.value) return 0
-  return state.accountIds.reduce((sum, id) => {
-    const acc = accountsStore.accounts.find((a) => a.id === id)
-    return sum + (acc?.balance ?? 0)
-  }, 0)
+const { loading, changed, onSubmit, formId } = useModalForm<AssetBody>(state, {
+  save: (body) =>
+    row
+      ? $fetch(`/api/investments/assets/${row.id}`, { method: 'PUT', body })
+      : $fetch('/api/investments/assets', { method: 'POST', body }),
+  success: row ? 'Aktywo zostało zaktualizowane' : 'Aktywo zostało dodane',
+  error: row
+    ? 'Nie udało się zaktualizować aktywa'
+    : 'Nie udało się dodać aktywa',
+  close: () => emit('close', true),
 })
-
-const loading = ref(false)
-
-const onSubmit = async (event: FormSubmitEvent<Schema>) => {
-  loading.value = true
-  try {
-    if (row) {
-      await $fetch<APIResponse<Asset>>(`/api/investments/assets/${row.id}`, {
-        method: 'PUT',
-        body: event.data,
-      })
-      showSuccess('Aktywo zostało zaktualizowane')
-    } else {
-      await $fetch<APIResponse<Asset>>('/api/investments/assets', {
-        method: 'POST',
-        body: event.data,
-      })
-      showSuccess('Aktywo zostało dodane')
-    }
-    emit('close', true)
-  } catch {
-    showError(
-      row ? 'Nie udało się zaktualizować aktywa' : 'Nie udało się dodać aktywa'
-    )
-  } finally {
-    await modalCloseAnimation()
-    loading.value = false
-  }
-}
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="row ? 'Edytuj aktywo' : 'Dodaj aktywo'">
+  <UModal
+    v-model:open="open"
+    :title="row ? 'Edytuj aktywo' : 'Dodaj aktywo'"
+    :ui="{ content: 'sm:max-w-2xl' }"
+  >
     <template #body>
       <UForm
+        :id="formId"
         :schema="assetSchema"
         :state="state"
         class="space-y-4"
         @submit="onSubmit"
       >
+        <UFormField name="type" label="Typ" required>
+          <UiTiles
+            v-model="state.type"
+            :items="typeTiles"
+            class="grid-cols-2 sm:grid-cols-3"
+          />
+        </UFormField>
+
         <UiInput
           v-model="state.name"
           name="name"
           label="Nazwa"
-          placeholder="np. Obligacje"
+          placeholder="np. Obligacje EDO, Vanguard FTSE All-World"
           autofocus
         />
-
-        <UFormField name="type" label="Typ aktywa" required>
-          <SelectsAssetTypes v-model="state.type" class="w-full" />
-        </UFormField>
-
-        <UFormField name="accountIds" label="Powiązane konta (opcjonalnie)">
-          <SelectsAccounts
-            v-model="state.accountIds"
-            multiple
-            clearable
-            class="w-full"
-          />
-        </UFormField>
-
-        <UiInputNumber
-          v-if="!row"
-          v-model="state.value"
-          name="value"
-          label="Wartość rynkowa (PLN)"
-          :min="0"
-          :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
-          :step="0.01"
-          :format-options="{
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }"
-        />
-
-        <p v-if="linkedAccounts" class="text-sm text-muted -mt-2">
-          Łączne saldo powiązanych kont:
-          <span class="font-mono font-semibold text-foreground pl-1.5">
-            <UiAmount :value="selectedTotal" :options="{ includeZero: true }" />
-          </span>
-        </p>
 
         <UiInput
           v-model="state.description"
@@ -126,14 +76,17 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           placeholder="Krótki opis..."
           :required="false"
         />
-
-        <UiModalButtons
-          :label="row ? 'Zapisz' : 'Dodaj'"
-          :loading="loading"
-          type="primary"
-          @cancel="open = false"
-        />
       </UForm>
+    </template>
+    <template #footer>
+      <UiModalButtons
+        :form="formId"
+        :disabled="!!row && !changed"
+        :label="row ? 'Zapisz' : 'Dodaj'"
+        :loading="loading"
+        type="primary"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

@@ -7,58 +7,81 @@ import {
   eq,
   getTableColumns,
   gte,
-  ilike,
   inArray,
   lte,
+  or,
   sql,
   sum,
 } from 'drizzle-orm'
 import { db } from '~~/server/db/conn'
 import {
   accounts,
-  assetSnapshots,
   assets,
+  banks,
   categories,
   transactions,
 } from '~~/server/db/schema'
-import type { TransactionsQuery } from '~~/server/schema/query'
 import type {
-  CreateTransactionBody,
-  UpdateTransactionBody,
-} from '~~/server/schema/body'
+  TransactionSummaryQuery,
+  TransactionsQuery,
+} from '~~/server/schema/query'
+import type { TransactionBody } from '#shared/schemas'
 
 const toAccounts = alias(accounts, 'to_accounts')
+const toBanks = alias(banks, 'to_banks')
 const tx = alias(transactions, 'tx')
 
-export type ListTransactionsResult = {
-  data: Transaction[]
-  pagination: {
-    page: number
-    limit: number
-    total: number
-    totalPages: number
-  }
-  sums: { incomeSum: number; expenseSum: number }
-}
+const transferIncomingSql = sql`${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} and ${transactions.toAccountId} is null and ${transactions.transactionId} is not null`
 
-export const listTransactions = async (
+// points back at the outgoing row through transactionId
+const incomingSide = (
   userId: string,
-  query: TransactionsQuery
-): Promise<ListTransactionsResult> => {
-  const { page, limit, search, sortBy, sortOrder, ...filters } = query
+  outgoingId: string,
+  body: {
+    name: string
+    toAccountId?: string | null
+    amount: number
+    date: string
+  }
+) => ({
+  userId,
+  name: `Transfer: ${body.name}`,
+  accountId: body.toAccountId!,
+  categoryId: null,
+  toAccountId: null,
+  counterparty: null,
+  type: TRANSACTION_TYPES.TRANSFER,
+  amount: String(body.amount),
+  description: null,
+  date: new Date(body.date),
+  transactionId: outgoingId,
+})
 
-  const conditions = [eq(transactions.userId, userId)]
+// facet: without the category filter, so the other categories stay listed
+const filterConditions = (
+  user: UserScope,
+  { search, ...filters }: TransactionSummaryQuery
+) => {
+  const conditions = [user.own(transactions)]
 
   if (search) {
-    conditions.push(ilike(transactions.name, `%${search}%`))
+    conditions.push(containsText(transactions.name, search))
   }
 
+  // the list shows a transfer's outgoing row; an unlinked incoming one stays
+  conditions.push(sql`not (${transferIncomingSql})`)
+
+  // ...so an account filter matches a transfer from either of its accounts
   if (filters.accountIds && filters.accountIds.length > 0) {
-    conditions.push(inArray(transactions.accountId, filters.accountIds))
-  }
-
-  if (filters.categoryIds && filters.categoryIds.length > 0) {
-    conditions.push(inArray(transactions.categoryId, filters.categoryIds))
+    conditions.push(
+      or(
+        inArray(transactions.accountId, filters.accountIds),
+        and(
+          eq(transactions.type, TRANSACTION_TYPES.TRANSFER),
+          inArray(transactions.toAccountId, filters.accountIds)
+        )
+      )!
+    )
   }
 
   if (filters.dateFrom) {
@@ -69,214 +92,311 @@ export const listTransactions = async (
     conditions.push(lte(transactions.date, new Date(filters.dateTo)))
   }
 
-  if (filters.type) {
-    conditions.push(eq(transactions.type, filters.type))
+  if (filters.types && filters.types.length > 0) {
+    conditions.push(inArray(transactions.type, filters.types))
   }
 
-  let orderBy
-  if (sortBy) {
-    const columns = getTableColumns(transactions)
+  const facet = [...conditions]
 
-    if (sortBy in columns) {
-      const column = columns[sortBy as keyof typeof columns]
-      orderBy = sortOrder === 'desc' ? desc(column) : asc(column)
-    }
+  if (filters.categoryIds && filters.categoryIds.length > 0) {
+    conditions.push(inArray(transactions.categoryId, filters.categoryIds))
   }
 
-  const [countResult, sumsResult, items] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(transactions)
-      .where(and(...conditions)),
-    db
-      .select({
-        incomeSum: sum(
-          sql`CASE WHEN ${transactions.type} = 'income' AND ${transactions.categoryId} IS NOT NULL THEN ${transactions.amount}::numeric ELSE 0 END`
-        ),
-        expenseSum: sum(
-          sql`CASE WHEN ${transactions.type} = 'expense' AND ${transactions.categoryId} IS NOT NULL THEN ${transactions.amount}::numeric ELSE 0 END`
-        ),
-      })
-      .from(transactions)
-      .where(and(...conditions)),
+  return { conditions, facet }
+}
+
+export const listTransactions = async (
+  user: UserScope,
+  query: TransactionsQuery
+): Promise<TransactionsPage> => {
+  const { page, limit, sortBy, sortOrder, ...filters } = query
+  const { conditions } = filterConditions(user, filters)
+
+  // sortBy is one of the columns already (the query schema's enum)
+  const sortColumn = sortBy && getTableColumns(transactions)[sortBy]
+  const orderBy =
+    sortColumn && (sortOrder === 'desc' ? desc(sortColumn) : asc(sortColumn))
+
+  const selectPage = (pageNumber: number) =>
     db
       .select()
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .leftJoin(banks, eq(accounts.bankId, banks.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
       .leftJoin(toAccounts, eq(transactions.toAccountId, toAccounts.id))
+      .leftJoin(toBanks, eq(toAccounts.bankId, toBanks.id))
       .leftJoin(tx, eq(transactions.transactionId, tx.id))
       .leftJoin(assets, eq(transactions.assetId, assets.id))
       .where(and(...conditions))
       .limit(limit)
-      .offset((page - 1) * limit)
+      .offset((pageNumber - 1) * limit)
       .orderBy(
         orderBy || desc(transactions.date),
         desc(transactions.createdAt),
         desc(transactions.id)
-      ),
+      )
+
+  const [[totals], pageItems] = await Promise.all([
+    db
+      .select({ total: count() })
+      .from(transactions)
+      .where(and(...conditions)),
+    selectPage(page),
   ])
 
-  const total = countResult[0]?.total ?? 0
-  const incomeSum = parseFloat(sumsResult[0]?.incomeSum ?? '0') || 0
-  const expenseSum = parseFloat(sumsResult[0]?.expenseSum ?? '0') || 0
+  const total = totals?.total ?? 0
+  // only a page past the end costs a second query
+  const totalPages = Math.ceil(total / limit)
+  const servedPage = Math.min(page, Math.max(1, totalPages))
+  const items = servedPage === page ? pageItems : await selectPage(servedPage)
 
   return {
-    data: items.map(
-      ({ transactions, accounts, categories, to_accounts, tx, assets }) =>
-        mapTransactionToDTO(
-          transactions,
-          accounts,
-          categories,
-          to_accounts,
-          tx,
-          assets
-        )
+    data: items.map((row) =>
+      mapTransactionToDTO(
+        row.transactions,
+        row.accounts,
+        row.categories,
+        row.to_accounts,
+        row.tx,
+        row.assets,
+        { account: row.banks, toAccount: row.to_banks }
+      )
     ),
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-    },
-    sums: { incomeSum, expenseSum },
+    pagination: { page: servedPage, limit, total, totalPages },
   }
 }
 
+export const transactionsSummary = async (
+  user: UserScope,
+  query: TransactionSummaryQuery
+): Promise<TransactionsSummary> => {
+  const { conditions, facet } = filterConditions(user, query)
+
+  const [[totals], categoryRows] = await Promise.all([
+    db
+      .select({
+        incomeSum: sumIf(TRANSACTION_TYPES.INCOME),
+        expenseSum: sumIf(TRANSACTION_TYPES.EXPENSE),
+      })
+      .from(transactions)
+      .where(and(...conditions)),
+    db
+      .select({
+        id: categories.id,
+        name: categories.name,
+        type: transactions.type,
+        total: sum(transactions.amount),
+        count: count(),
+      })
+      .from(transactions)
+      .innerJoin(categories, eq(transactions.categoryId, categories.id))
+      .where(
+        and(
+          ...facet,
+          inArray(transactions.type, [
+            TRANSACTION_TYPES.INCOME,
+            TRANSACTION_TYPES.EXPENSE,
+          ])
+        )
+      )
+      .groupBy(categories.id, categories.name, transactions.type)
+      .orderBy(desc(sum(transactions.amount))),
+  ])
+
+  return {
+    sums: {
+      incomeSum: toNum(totals?.incomeSum),
+      expenseSum: toNum(totals?.expenseSum),
+    },
+    categories: categoryRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      type: r.type as AppCategoryType,
+      total: toNum(r.total),
+      count: r.count,
+    })),
+  }
+}
+
+const requireLoan = async (
+  user: UserScope,
+  loanId: string | null | undefined,
+  executor: Executor
+) => {
+  const [loan] = await executor
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      user.own(
+        transactions,
+        eq(transactions.id, loanId!),
+        eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
+      )
+    )
+    .limit(1)
+
+  if (!loan) throw apiError(400, ERROR_CODES.LOAN_NOT_FOUND)
+}
+
+// the form offers only matching categories; the API and MCP must check too
+const requireCategoryKind = async (
+  user: UserScope,
+  body: TransactionBody,
+  executor: Executor
+) => {
+  if (!body.categoryId) return
+  const [category] = await executor
+    .select({ type: categories.type })
+    .from(categories)
+    .where(user.one(categories, body.categoryId))
+    .limit(1)
+  if (!category) throw apiError(404, ERROR_CODES.CATEGORY_NOT_FOUND)
+  if (category.type !== body.type)
+    throw apiError(400, ERROR_CODES.CATEGORY_TYPE_MISMATCH)
+}
+
+const transactionFields = (body: TransactionBody) => ({
+  name: body.name,
+  accountId: body.accountId,
+  categoryId: body.categoryId,
+  toAccountId: body.toAccountId,
+  counterparty: body.counterparty,
+  type: body.type,
+  amount: String(body.amount),
+  description: body.description,
+  date: new Date(body.date),
+  transactionId:
+    body.type === TRANSACTION_TYPES.LOAN_RETURNED
+      ? (body.transactionId ?? null)
+      : null,
+  assetId: body.assetId,
+})
+
 export const createTransaction = async (
-  userId: string,
-  body: CreateTransactionBody
+  user: UserScope,
+  body: TransactionBody
 ): Promise<void> => {
   await db.transaction(async (dbTx) => {
-    if (body.type === TRANSACTION_TYPES.LOAN_RETURNED) {
-      const originalTransaction = await dbTx
-        .select()
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.id, body.transactionId!),
-            eq(transactions.userId, userId),
-            eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
-          )
-        )
-        .limit(1)
+    await user.requireOwned(
+      {
+        accounts: [body.accountId, body.toAccountId],
+        assets: [body.assetId],
+      },
+      dbTx
+    )
+    await requireCategoryKind(user, body, dbTx)
 
-      if (!originalTransaction) {
-        throw createError({
-          statusCode: 400,
-          message: 'Original transaction not found for loan return',
-        })
-      }
+    if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
+      await requireLoan(user, body.transactionId, dbTx)
+
+    const [created] = await dbTx
+      .insert(transactions)
+      .values({ userId: user.userId, ...transactionFields(body) })
+      .returning({ id: transactions.id })
+
+    if (body.type === TRANSACTION_TYPES.TRANSFER && body.toAccountId) {
+      await dbTx
+        .insert(transactions)
+        .values(incomingSide(user.userId, created!.id, body))
     }
 
-    await dbTx.insert(transactions).values({
-      userId,
-      name: body.name,
-      accountId: body.accountId,
-      categoryId: body.categoryId ?? null,
-      toAccountId: body.toAccountId ?? null,
-      counterparty: body.counterparty ?? null,
-      type: body.type,
-      amount: String(body.amount),
-      description: body.description ?? null,
-      date: new Date(body.date),
-      transactionId:
-        body.type === TRANSACTION_TYPES.LOAN_RETURNED
-          ? body.transactionId
-          : null,
-      assetId: body.assetId ?? null,
-      quantity: body.quantity != null ? String(body.quantity) : null,
-    })
-
-    if (body.toAccountId) {
-      await dbTx.insert(transactions).values({
-        userId,
-        name: `Transfer: ${body.name}`,
-        accountId: body.toAccountId,
-        categoryId: null,
-        toAccountId: null,
-        counterparty: null,
-        type: TRANSACTION_TYPES.TRANSFER,
-        amount: String(body.amount),
-        description: null,
-        date: new Date(body.date),
-        transactionId: null,
-      })
-    }
-
-    if (body.marketValue && body.assetId) {
-      const snapshotDate = new Date(body.date).toISOString().split('T')[0]!
-      await dbTx
-        .insert(assetSnapshots)
-        .values({
-          assetId: body.assetId,
-          value: String(body.marketValue),
-          date: snapshotDate,
-        })
-        .onConflictDoUpdate({
-          target: [assetSnapshots.assetId, assetSnapshots.date],
-          set: { value: String(body.marketValue) },
-        })
-      await dbTx
-        .update(assets)
-        .set({ value: String(body.marketValue) })
-        .where(and(eq(assets.id, body.assetId), eq(assets.userId, userId)))
+    if (body.marketValue != null && body.assetId) {
+      await upsertAssetSnapshot(body.assetId, body.marketValue, body.date, dbTx)
+      // the value is the latest valuation: a backdated buy keeps a newer one
+      await syncAssetValue(body.assetId, dbTx)
     }
   })
 }
 
 export const updateTransaction = async (
-  userId: string,
+  user: UserScope,
   id: string,
-  body: UpdateTransactionBody
+  body: TransactionBody
 ): Promise<void> => {
-  const transaction = await db.transaction(async (dbTx) => {
-    if (body.type === TRANSACTION_TYPES.LOAN_RETURNED) {
-      const originalTransaction = await dbTx
-        .select()
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.id, body.transactionId!),
-            eq(transactions.userId, userId),
-            eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
-          )
-        )
-        .limit(1)
+  await db.transaction(async (dbTx) => {
+    const [existing] = await dbTx
+      .select({
+        type: transactions.type,
+        toAccountId: transactions.toAccountId,
+      })
+      .from(transactions)
+      .where(user.one(transactions, id))
+      .limit(1)
 
-      if (!originalTransaction) {
-        throw createError({
-          statusCode: 400,
-          message: 'Original transaction not found for loan return',
-        })
-      }
+    if (!existing) throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+
+    await user.requireOwned(
+      {
+        accounts: [body.accountId, body.toAccountId],
+        assets: [body.assetId],
+      },
+      dbTx
+    )
+    await requireCategoryKind(user, body, dbTx)
+
+    const wasTransfer = existing.type === TRANSACTION_TYPES.TRANSFER
+    const isTransfer = body.type === TRANSACTION_TYPES.TRANSFER
+    if (wasTransfer !== isTransfer) {
+      throw apiError(400, ERROR_CODES.TRANSFER_TYPE_LOCKED)
+    }
+    if (isTransfer && !existing.toAccountId) {
+      throw apiError(400, ERROR_CODES.TRANSFER_EDIT_OUTGOING)
     }
 
-    const [result] = await dbTx
+    if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
+      await requireLoan(user, body.transactionId, dbTx)
+
+    await dbTx
       .update(transactions)
-      .set({
-        name: body.name,
-        accountId: body.accountId,
-        categoryId: body.categoryId ?? null,
-        toAccountId: null,
-        counterparty: body.counterparty,
-        type: body.type,
-        amount: String(body.amount),
-        description: body.description ?? null,
-        date: new Date(body.date),
-        transactionId:
-          body.type === TRANSACTION_TYPES.LOAN_RETURNED
-            ? body.transactionId
-            : null,
-        assetId: body.assetId ?? null,
-        quantity: body.quantity != null ? String(body.quantity) : null,
-      })
-      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
-      .returning()
+      .set(transactionFields(body))
+      .where(user.one(transactions, id))
 
-    return result
+    // an unlinked old transfer: a new incoming row would count it twice
+    if (isTransfer) {
+      const {
+        userId: _,
+        transactionId: __,
+        ...incoming
+      } = incomingSide(user.userId, id, body)
+      await dbTx
+        .update(transactions)
+        .set(incoming)
+        .where(
+          user.own(
+            transactions,
+            eq(transactions.transactionId, id),
+            eq(transactions.type, TRANSACTION_TYPES.TRANSFER)
+          )
+        )
+    }
   })
+}
 
-  if (!transaction)
-    throw createError({ statusCode: 404, message: 'Transaction not found' })
+// one statement: the link is `on delete set null`
+export const deleteTransaction = async (
+  user: UserScope,
+  id: string
+): Promise<void> => {
+  const deleted = await db
+    .delete(transactions)
+    .where(
+      user.own(
+        transactions,
+        or(
+          eq(transactions.id, id),
+          sql`${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} and (
+            ${transactions.transactionId} = ${id}
+            or ${transactions.id} = (
+              select t.transaction_id from transactions t
+              where t.id = ${id} and t.type = ${TRANSACTION_TYPES.TRANSFER}
+            )
+          )`
+        )
+      )
+    )
+    .returning({ id: transactions.id })
+
+  if (!deleted.some((row) => row.id === id))
+    throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
 }

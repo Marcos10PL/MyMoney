@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { transactionSchema } from '~/schemas'
-import type { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
+import type { FormState } from '~/utils/validation'
+import { transactionSchema, type TransactionBody } from '#shared/schemas'
 
 const { row } = defineProps<{
   row: Transaction | null
@@ -10,10 +9,9 @@ const { row } = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
-const { showError, showSuccess } = useToasts()
+type State = FormState<typeof transactionSchema>
 
-type Schema = z.output<typeof transactionSchema>
-const setDefaults = (): Partial<Schema> => ({
+const state = reactive<Partial<State>>({
   name: row?.name ?? '',
   accountId: row?.account?.id ?? undefined,
   categoryId: row?.category?.id ?? undefined,
@@ -22,71 +20,59 @@ const setDefaults = (): Partial<Schema> => ({
   toAccountId: row?.toAccount?.id ?? undefined,
   counterparty: row?.counterparty ?? '',
 
-  type: row?.type ?? TRANSACTION_TYPES.EXPENSE!,
+  type: row?.type ?? TRANSACTION_TYPES.EXPENSE,
   amount: row?.amount ? Number(row.amount) : undefined,
   description: row?.description ?? '',
-  date: row?.date ? row.date.toString() : '',
+  date: row?.date ?? todayIso(),
 })
 
-const loading = ref(false)
-const state = reactive<Partial<Schema>>(setDefaults())
+const categoriesStore = useCategoriesStore()
+const accountsStore = useAccountsStore()
+const accountGroups = useAccountGroups()
 
-const date = shallowRef(isoToCalendarDate(state.date))
-
-watch(
-  () => open.value,
-  (isOpen) => {
-    if (!isOpen) return
-
-    const defaults = setDefaults()
-    Object.assign(state, defaults)
-
-    date.value = isoToCalendarDate(defaults.date)
-  },
-  { immediate: true }
+const toAccountGroups = computed(() =>
+  accountGroups.value.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => i.value !== state.accountId),
+  }))
 )
 
 watch(
-  date,
-  (newDate) => {
-    state.date = calendarDateToISO(newDate)
-  },
-  { immediate: true }
-)
-
-const onSubmit = async (event: FormSubmitEvent<Schema>) => {
-  loading.value = true
-  try {
-    if (row) {
-      await $fetch(`/api/transactions/${row.id}`, {
-        method: 'PUT',
-        body: event.data,
-      })
-      showSuccess('Transakcja została zaktualizowana')
-    } else {
-      await $fetch('/api/transactions', {
-        method: 'POST',
-        body: event.data,
-      })
-      showSuccess('Transakcja została dodana')
-    }
-    emit('close', true)
-  } catch {
-    showError(
-      row
-        ? 'Nie udało się zaktualizować transakcji'
-        : 'Nie udało się dodać transakcji'
-    )
-  } finally {
-    await modalCloseAnimation()
-    loading.value = false
+  () => state.accountId,
+  (id) => {
+    if (id && id === state.toAccountId) state.toAccountId = undefined
   }
-}
+)
 
-const isEdit = computed(() => !!row)
+const showDescription = ref(!!state.description)
+categoriesStore.fetchCategories()
+accountsStore.fetchAccounts()
+
+const { loading, changed, onSubmit, formId } = useModalForm<TransactionBody>(
+  state,
+  {
+    save: (body) =>
+      row
+        ? $fetch(`/api/transactions/${row.id}`, { method: 'PUT', body })
+        : $fetch('/api/transactions', { method: 'POST', body }),
+    success: row
+      ? 'Transakcja została zaktualizowana'
+      : 'Transakcja została dodana',
+    error: row
+      ? 'Nie udało się zaktualizować transakcji'
+      : 'Nie udało się dodać transakcji',
+    close: () => emit('close', true),
+  }
+)
+
+const isEdit = !!row
 
 const isTransferAndEdit = computed(
-  () => state.type === TRANSACTION_TYPES.TRANSFER && isEdit.value
+  () => state.type === TRANSACTION_TYPES.TRANSFER && isEdit
+)
+
+const isIncomingTransfer = computed(
+  () => isTransferAndEdit.value && !row?.toAccount?.id
 )
 
 const mapTransactionTypeToCategoryType = (
@@ -101,70 +87,139 @@ const mapTransactionTypeToCategoryType = (
       return undefined
   }
 }
+
+// investments have their own form; an entry can't become a transfer
+const FORM_TYPES: AppTransactionType[] = [
+  TRANSACTION_TYPES.INCOME,
+  TRANSACTION_TYPES.EXPENSE,
+  TRANSACTION_TYPES.TRANSFER,
+  TRANSACTION_TYPES.LOAN_GIVEN,
+  TRANSACTION_TYPES.LOAN_RETURNED,
+]
+const formTypes = computed(() =>
+  isEdit && !isTransferAndEdit.value
+    ? FORM_TYPES.filter((t) => t !== TRANSACTION_TYPES.TRANSFER)
+    : FORM_TYPES
+)
+
+const categoryType = computed(() =>
+  mapTransactionTypeToCategoryType(state.type)
+)
+
+const categoryGroups = computed(() => [
+  {
+    items: categoriesStore.categories
+      .filter((c) => c.type === categoryType.value)
+      .sort((x, y) => y.usageCount - x.usageCount)
+      .map((c) => ({ value: c.id, label: c.name })),
+  },
+])
+
+watch(categoryType, (kind) => {
+  if (!state.categoryId) return
+  const category = categoriesStore.categories.find(
+    (c) => c.id === state.categoryId
+  )
+  if (!kind || (category && category.type !== kind))
+    state.categoryId = undefined
+})
+
+const amountClass = computed(() =>
+  state.type ? TRANSACTION_TYPE_VISUALS[state.type].amount : ''
+)
 </script>
 
 <template>
   <UModal
     v-model:open="open"
     :title="row ? 'Edytuj transakcję' : 'Dodaj transakcję'"
+    :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>
       <UForm
+        :id="formId"
         :schema="transactionSchema"
         :state="state"
         class="space-y-4"
         @submit="onSubmit"
       >
-        <UiInput
-          v-model="state.name"
-          name="name"
-          label="Nazwa"
-          placeholder="Nazwa transakcji"
-          autofocus
-        />
+        <p v-if="isIncomingTransfer" class="text-sm text-muted">
+          Wpływ z przelewu edytuje się od strony konta źródłowego.
+        </p>
 
-        <UFormField name="accountId" label="Konto" required>
-          <SelectsAccounts
-            v-model="state.accountId"
-            class="w-full"
+        <UFormField name="type" label="Typ" required>
+          <TransactionsTypeTiles
+            v-model="state.type"
+            :types="formTypes"
             :disabled="isTransferAndEdit"
           />
         </UFormField>
 
-        <UiInputNumber
+        <UiAmountField
           v-model="state.amount"
-          :min="0.01"
-          :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
-          :step="50"
-          placeholder="0,00"
-          name="amount"
-          label="Kwota (PLN)"
-          :disabled="isTransferAndEdit"
-          :format-options="{
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }"
+          label="Kwota"
+          :disabled="isIncomingTransfer"
+          :amount-class="amountClass"
         />
 
-        <UiTextarea
-          v-model="state.description"
-          name="description"
-          label="Opis"
-          placeholder="Opis transakcji"
-          :required="false"
-          :rows="3"
-        />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <UiInput
+            v-model="state.name"
+            name="name"
+            label="Nazwa"
+            placeholder="Nazwa transakcji"
+            :disabled="isIncomingTransfer"
+          />
 
-        <UFormField name="type" label="Typ" required>
-          <SelectsTransactionTypes
-            v-model="state.type"
-            class="w-full"
-            :disabled="isTransferAndEdit"
-            :exclude="
-              isEdit && !isTransferAndEdit
-                ? [TRANSACTION_TYPES.TRANSFER]
-                : undefined
-            "
+          <UiDateField
+            v-model="state.date"
+            name="date"
+            label="Data"
+            required
+            quick
+            :disabled="isIncomingTransfer"
+          />
+        </div>
+
+        <!-- the filters' box: bare chips would blend into the modal -->
+        <UFormField
+          name="accountId"
+          :label="
+            state.type === TRANSACTION_TYPES.TRANSFER ? 'Z konta' : 'Konto'
+          "
+          required
+        >
+          <UiChipPicker
+            v-model="state.accountId"
+            collapsible
+            class="rounded-xl border border-default bg-elevated/30 p-3"
+            :groups="accountGroups"
+            :loading="accountsStore.loading"
+            :disabled="isIncomingTransfer"
+            search-placeholder="Szukaj konta lub banku..."
+            empty-text="Brak kont"
+            list-class="max-h-44"
+          />
+        </UFormField>
+
+        <UFormField
+          v-if="
+            state.type === TRANSACTION_TYPES.TRANSFER && !isIncomingTransfer
+          "
+          name="toAccountId"
+          label="Na konto"
+          required
+        >
+          <UiChipPicker
+            v-model="state.toAccountId"
+            collapsible
+            class="rounded-xl border border-default bg-elevated/30 p-3"
+            :groups="toAccountGroups"
+            :loading="accountsStore.loading"
+            :disabled="isIncomingTransfer"
+            search-placeholder="Szukaj konta lub banku..."
+            empty-text="Brak kont"
+            list-class="max-h-44"
           />
         </UFormField>
 
@@ -174,26 +229,13 @@ const mapTransactionTypeToCategoryType = (
           label="Pożyczka"
           required
         >
-          <SelectsLoanGivenTransactions
+          <TransactionsLoanSelect
             v-model="state.transactionId"
             class="w-full"
             clearable
             @select="
               (counterparty) => (state.counterparty = counterparty ?? '')
             "
-          />
-        </UFormField>
-
-        <UFormField
-          v-if="mapTransactionTypeToCategoryType(state.type)"
-          name="categoryId"
-          label="Kategoria"
-        >
-          <SelectsCategories
-            v-model="state.categoryId"
-            :type="mapTransactionTypeToCategoryType(state.type)"
-            class="w-full"
-            clearable
           />
         </UFormField>
 
@@ -212,37 +254,53 @@ const mapTransactionTypeToCategoryType = (
         />
 
         <UFormField
-          v-if="
-            (state.type === TRANSACTION_TYPES.TRANSFER && !isEdit) ||
-            (isTransferAndEdit && row?.toAccount?.id)
-          "
-          name="toAccountId"
-          label="Konto"
+          v-if="categoryType"
+          name="categoryId"
+          label="Kategoria"
           required
         >
-          <SelectsAccounts
-            v-model="state.toAccountId"
-            :disabled="isTransferAndEdit"
-            class="w-full"
+          <UiChipPicker
+            v-model="state.categoryId"
+            collapsible
+            class="rounded-xl border border-default bg-elevated/30 p-3"
+            :groups="categoryGroups"
+            :loading="categoriesStore.loading"
+            search-placeholder="Szukaj kategorii..."
+            empty-text="Brak kategorii"
+            list-class="max-h-44"
           />
         </UFormField>
 
-        <UFormField name="date" label="Data" required>
-          <UiInputDate
-            v-model="date"
-            :disabled="isTransferAndEdit"
-            :range="false"
-            class="w-full"
-          />
-        </UFormField>
-
-        <UiModalButtons
-          :label="row ? 'Zapisz' : 'Dodaj'"
-          :loading="loading"
-          type="primary"
-          @cancel="open = false"
+        <UiTextarea
+          v-if="showDescription"
+          v-model="state.description"
+          name="description"
+          label="Opis"
+          placeholder="Opis transakcji"
+          :required="false"
+          :rows="2"
+          :disabled="isIncomingTransfer"
+        />
+        <UButton
+          v-else-if="!isIncomingTransfer"
+          label="Dodaj opis"
+          icon="i-lucide-plus"
+          variant="link"
+          color="neutral"
+          class="px-0"
+          @click="showDescription = true"
         />
       </UForm>
+    </template>
+    <template #footer>
+      <UiModalButtons
+        :form="formId"
+        :disabled="(!!row && !changed) || isIncomingTransfer"
+        :label="row ? 'Zapisz' : 'Dodaj'"
+        :loading="loading"
+        type="primary"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

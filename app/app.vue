@@ -1,4 +1,6 @@
 <script setup>
+import { pl } from '@nuxt/ui/locale'
+
 const appName = 'MyMoney'
 const description = 'Aplikacja do zarządzania finansami osobistymi.'
 
@@ -12,7 +14,7 @@ useHead({
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="pl">
     <NuxtLayout>
       <NuxtLoadingIndicator />
       <NuxtAnnouncer />

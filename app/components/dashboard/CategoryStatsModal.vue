@@ -2,15 +2,19 @@
 const {
   expense,
   income,
-  initialTab = 'expense',
+  initialTab = CATEGORY_TYPES.EXPENSE,
+  suffix,
 } = defineProps<{
   expense: CategoryStat[]
   income: CategoryStat[]
-  initialTab?: 'expense' | 'income'
+  initialTab?: AppCategoryType
+  suffix?: string
 }>()
 
-const tab = ref<'expense' | 'income'>(initialTab)
-const all = computed(() => (tab.value === 'expense' ? expense : income))
+const tab = ref<AppCategoryType>(initialTab)
+const all = computed(() =>
+  tab.value === CATEGORY_TYPES.EXPENSE ? expense : income
+)
 const max = computed(() => Math.max(...all.value.map((r) => r.total), 1))
 const barClass = computed(() => CATEGORY_TABS_BAR[tab.value])
 </script>
@@ -28,7 +32,7 @@ const barClass = computed(() => CATEGORY_TABS_BAR[tab.value])
         v-model="tab"
         :items="CATEGORY_TABS"
         :content="false"
-        size="sm"
+        size="md"
         class="mb-4 w-full shrink-0"
         :ui="{ list: 'w-full', trigger: 'flex-1 justify-center' }"
       />
@@ -40,22 +44,17 @@ const barClass = computed(() => CATEGORY_TABS_BAR[tab.value])
           :key="row.categoryId ?? row.name"
           class="grid grid-cols-subgrid col-span-3 items-center"
         >
-          <span class="text-sm text-highlighted truncate">{{ row.name }}</span>
-          <span class="h-4 rounded-md bg-mm-inset overflow-hidden">
-            <span
-              class="block h-full rounded-md"
-              :class="barClass"
-              :style="{ width: `${Math.max((row.total / max) * 100, 2)}%` }"
-            />
-          </span>
-          <span class="whitespace-nowrap">
-            <span class="text-sm font-semibold text-highlighted">
-              <UiAmount :value="row.total" :options="{ fractionDigits: 0 }" />
-            </span>
+          <DashboardCategoryBar
+            :row
+            :max
+            :bar-class="barClass"
+            :suffix
+            track="h-4 bg-mm-inset"
+          >
             <span class="text-caption text-muted tabular-nums ml-4">
               {{ formatPercent(row.percent) }}%
             </span>
-          </span>
+          </DashboardCategoryBar>
         </li>
       </ul>
     </template>

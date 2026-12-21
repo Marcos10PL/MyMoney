@@ -1,23 +1,31 @@
 <script setup lang="ts">
-import type * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { loginSchema } from '~/schemas'
+import { loginSchema, type LoginBody } from '#shared/schemas'
 
 definePageMeta({ layout: 'auth' })
 
 const { fetch: refreshSession } = useUserSession()
 const { showError, showSuccess } = useToasts()
 
-type Schema = z.output<typeof loginSchema>
-
-const state = reactive<Schema>({
+const state = reactive<LoginBody>({
   login: '',
   password: '',
 })
 
 const loading = ref(false)
 
-async function onSubmit(event: FormSubmitEvent<Schema>) {
+const route = useRoute()
+onMounted(() => {
+  const left = Object.entries(LEFT_MESSAGES).find(
+    ([reason]) => reason === route.query.left
+  )?.[1]
+  if (!left) return
+  if (left.error) showError(left.text)
+  else showSuccess(left.text)
+  navigateTo(LINKS.LOGIN, { replace: true })
+})
+
+async function onSubmit(event: FormSubmitEvent<LoginBody>) {
   loading.value = true
 
   try {
@@ -34,13 +42,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     showSuccess('Zalogowano pomyślnie.')
   } catch (error) {
-    const statusCode = returnErrorStatus(error)
-
-    if (statusCode === 401) {
-      showError('Nieprawidłowy login lub hasło.')
-    } else {
-      showError('Wystąpił błąd podczas logowania.')
-    }
+    showError(errorMessage(error, 'Wystąpił błąd podczas logowania'))
   } finally {
     loading.value = false
   }

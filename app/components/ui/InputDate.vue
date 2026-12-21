@@ -1,36 +1,21 @@
 <script setup lang="ts">
-import { type CalendarDate, today } from '@internationalized/date'
+import { type CalendarDate, parseDate, today } from '@internationalized/date'
 
-const { range = true, withMax = true } = defineProps<{
-  range?: boolean
+const { withMax = true, clearable = false } = defineProps<{
   withMax?: boolean
+  clearable?: boolean
 }>()
 
 const maxValue = today(APP_TIMEZONE)
-const defaultPlaceholder = today(APP_TIMEZONE).subtract({ months: 1 })
+const minValue = parseDate(MIN_DATE)
 
-const model = defineModel<
-  | CalendarDate
-  | undefined
-  | { start: CalendarDate | undefined; end: CalendarDate | undefined }
->()
+const model = defineModel<CalendarDate | undefined>()
 
 defineOptions({ inheritAttrs: false })
 
-const label = computed(() => {
-  if (range && model.value && 'start' in model.value) {
-    const start = model.value?.start
-    const end = model.value?.end
-
-    if (!start) return 'Wybierz datę...'
-
-    const fmt = (d: CalendarDate) => formatDate(d.toString())
-
-    return end ? `${fmt(start)} - ${fmt(end)}` : fmt(start)
-  } else {
-    return model.value ? formatDate(model.value.toString()) : 'Wybierz datę...'
-  }
-})
+const label = computed(() =>
+  model.value ? formatDate(model.value.toString()) : 'Wybierz datę...'
+)
 </script>
 
 <template>
@@ -39,15 +24,16 @@ const label = computed(() => {
       color="neutral"
       variant="outline"
       icon="i-lucide-calendar"
+      size="lg"
       :class="model === undefined ? 'text-muted' : ''"
       :label="label"
       v-bind="$attrs"
     >
-      <template v-if="model && 'start' in model && model.start" #trailing>
+      <template v-if="clearable && model" #trailing>
         <UIcon
           name="i-lucide-x"
           class="size-4 shrink-0 opacity-60 hover:opacity-100 ml-auto"
-          @click.stop="model = { start: undefined, end: undefined }"
+          @click.stop="model = undefined"
         />
       </template>
     </UButton>
@@ -55,10 +41,9 @@ const label = computed(() => {
       <UCalendar
         v-model="model"
         class="p-2"
-        :number-of-months="range ? 2 : 1"
+        :min-value="minValue"
         :max-value="withMax ? maxValue : undefined"
-        :default-placeholder="range ? defaultPlaceholder : maxValue"
-        :range
+        :default-placeholder="maxValue"
         locale="pl-PL"
       />
     </template>

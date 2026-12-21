@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { investmentBuySchema } from '~/schemas'
-import type { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
-import type { CalendarDate } from '@internationalized/date'
+import type { FormState } from '~/utils/validation'
+import { investmentBuySchema, type InvestmentBuyBody } from '~/schemas'
 
 const { preselectedAssetId, row } = defineProps<{
   preselectedAssetId?: string | null
@@ -12,134 +10,113 @@ const { preselectedAssetId, row } = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
-const { showError, showSuccess } = useToasts()
-
-type Schema = z.output<typeof investmentBuySchema>
+type State = FormState<typeof investmentBuySchema>
 
 const assetsStore = useAssetsStore()
-onMounted(() => assetsStore.fetchAssets())
+const accountsStore = useAccountsStore()
+onMounted(() => {
+  assetsStore.fetchAssets()
+  accountsStore.fetchAccounts()
+})
+const assetGroups = useAssetGroups()
+const accountGroups = useAccountGroups()
 
+const isEdit = !!row
+
+const state = reactive<Partial<State>>({
+  assetId: preselectedAssetId ?? undefined,
+  accountId: row?.account?.id ?? undefined,
+  amount: row?.amount ? Number(row.amount) : undefined,
+  date: row?.date ?? todayIso(),
+  name: row?.name ?? '',
+  description: row?.description ?? '',
+  type:
+    row?.type === TRANSACTION_TYPES.INVESTMENT_SELL
+      ? TRANSACTION_TYPES.INVESTMENT_SELL
+      : TRANSACTION_TYPES.INVESTMENT_BUY,
+})
+const showDescription = ref(!!state.description)
+
+const isSell = computed(() => state.type === TRANSACTION_TYPES.INVESTMENT_SELL)
 const selectedAsset = computed(() =>
   assetsStore.assets.find((a) => a.id === state.assetId)
 )
 
-const defaultName = computed(() => {
-  if (!selectedAsset.value) return ''
-  const prefix =
-    state.type === TRANSACTION_TYPES.INVESTMENT_SELL ? 'Sprzedaż' : 'Zakup'
-  return `${prefix} ${selectedAsset.value.name}`
+const defaultName = computed(() =>
+  selectedAsset.value
+    ? `${isSell.value ? 'Sprzedaż' : 'Zakup'} ${selectedAsset.value.name}`
+    : ''
+)
+
+if (!isEdit) state.name = defaultName.value
+watch(defaultName, (name, previous) => {
+  if (!isEdit && state.name === previous) state.name = name
 })
-
-const isEdit = computed(() => !!row)
-
-const setDefaults = (): Partial<Schema> => ({
-  assetId: preselectedAssetId ?? undefined,
-  accountId: row?.account?.id ?? undefined,
-  amount: row?.amount ? Number(row.amount) : undefined,
-  quantity: row?.quantity ? Number(row.quantity) : null,
-  date: row?.date ? new Date(row.date).toISOString() : '',
-  name: row?.name ?? '',
-  description: row?.description ?? '',
-  type: (row?.type as Schema['type']) ?? TRANSACTION_TYPES.INVESTMENT_BUY,
-})
-
-const nameManual = ref(false)
-const loading = ref(false)
-const state = reactive<Partial<Schema>>(setDefaults())
-const date = shallowRef<CalendarDate | undefined>(undefined)
-const updateMarketValue = ref(true)
-const marketValue = ref<number | undefined>(undefined)
 
 const suggestedMarketValue = computed(() => {
   const asset = selectedAsset.value
+  if (!asset) return undefined
   const amount = state.amount ?? 0
-  if (!asset || !amount) return undefined
+  return isSell.value
+    ? Math.max(0, asset.currentValue - amount)
+    : asset.currentValue + amount
+})
+const marketValue = ref(suggestedMarketValue.value)
+watch(suggestedMarketValue, (v) => (marketValue.value = v))
 
-  return state.type === TRANSACTION_TYPES.INVESTMENT_BUY
-    ? asset.currentValue + amount
-    : Math.max(0, asset.currentValue - amount)
+const saveValuation = ref(true)
+
+const valuationHelp = computed(() => {
+  if (!saveValuation.value) return 'Wycena aktywa pozostanie bez zmian'
+  const asset = selectedAsset.value
+  const before =
+    asset && marketValue.value !== asset.currentValue
+      ? `, poprzednia: ${formatCurrency(asset.currentValue)}`
+      : ''
+  return `Zapisana z datą transakcji${before}`
 })
 
-watch(
-  [suggestedMarketValue, () => open.value],
-  () => {
-    if (open.value) marketValue.value = suggestedMarketValue.value
-  },
-  { immediate: true }
-)
+const typeItems = (
+  [
+    [TRANSACTION_TYPES.INVESTMENT_BUY, 'Zakup'],
+    [TRANSACTION_TYPES.INVESTMENT_SELL, 'Sprzedaż'],
+  ] as const
+).map(([value, label]) => ({
+  value,
+  label,
+  icon: TRANSACTION_TYPE_VISUALS[value].icon,
+  box: TRANSACTION_TYPE_VISUALS[value].box,
+}))
 
-watch(
-  () => open.value,
-  (isOpen) => {
-    if (!isOpen) return
-
-    const defaults = setDefaults()
-    Object.assign(state, defaults)
-
-    date.value = isoToCalendarDate(defaults.date)
-  },
-  { immediate: true }
-)
-
-watch(date, (newDate) => {
-  state.date = calendarDateToISO(newDate)
-})
-
-watch(
-  () => state.assetId,
-  () => {
-    nameManual.value = false
-  }
-)
-
-watch(defaultName, (val) => {
-  if (!nameManual.value && !isEdit.value) state.name = val
-})
-
-const typeItems = [
-  { label: 'Zakup', value: TRANSACTION_TYPES.INVESTMENT_BUY },
-  { label: 'Sprzedaż', value: TRANSACTION_TYPES.INVESTMENT_SELL },
-]
-
-const onSubmit = async (event: FormSubmitEvent<Schema>) => {
-  loading.value = true
-  try {
-    const body = {
-      ...event.data,
-      name: event.data.name || defaultName.value || event.data.type,
-    }
-    if (isEdit.value && row) {
-      await $fetch(`/api/transactions/${row.id}`, { method: 'PUT', body })
-      showSuccess('Transakcja została zaktualizowana')
-    } else {
-      await $fetch('/api/transactions', {
-        method: 'POST',
-        body: {
-          ...body,
-          marketValue:
-            updateMarketValue.value && marketValue.value
-              ? marketValue.value
-              : null,
-        },
-      })
-      showSuccess(
-        event.data.type === TRANSACTION_TYPES.INVESTMENT_SELL
+const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
+  state,
+  {
+    save: (data) => {
+      const body = { ...data, name: data.name || defaultName.value }
+      return row
+        ? $fetch(`/api/transactions/${row.id}`, { method: 'PUT', body })
+        : $fetch('/api/transactions', {
+            method: 'POST',
+            body: {
+              ...body,
+              marketValue: saveValuation.value
+                ? (marketValue.value ?? null)
+                : null,
+            },
+          })
+    },
+    success: () =>
+      isEdit
+        ? 'Transakcja została zaktualizowana'
+        : isSell.value
           ? 'Sprzedaż aktywa została zapisana'
-          : 'Zakup aktywa został zapisany'
-      )
-    }
-    emit('close', true)
-  } catch {
-    showError(
-      isEdit.value
-        ? 'Nie udało się zaktualizować transakcji'
-        : 'Nie udało się zapisać transakcji'
-    )
-  } finally {
-    await modalCloseAnimation()
-    loading.value = false
+          : 'Zakup aktywa został zapisany',
+    error: isEdit
+      ? 'Nie udało się zaktualizować transakcji'
+      : 'Nie udało się zapisać transakcji',
+    close: () => emit('close', true),
   }
-}
+)
 </script>
 
 <template>
@@ -148,134 +125,136 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
     :title="
       isEdit ? 'Edytuj transakcję inwestycyjną' : 'Transakcja inwestycyjna'
     "
+    :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>
       <UForm
+        :id="formId"
         :schema="investmentBuySchema"
         :state="state"
         class="space-y-4"
         @submit="onSubmit"
       >
         <UFormField name="type" label="Typ" required>
-          <URadioGroup
+          <UiTiles
             v-model="state.type"
             :items="typeItems"
             :disabled="isEdit"
-            orientation="horizontal"
-            variant="table"
-            class="w-full *:*:w-full *:*:cursor-pointer"
-            indicator="hidden"
+            class="grid-cols-2"
           />
         </UFormField>
 
-        <UFormField name="assetId" label="Aktywo" required>
-          <SelectsAssets
-            v-model="state.assetId"
-            class="w-full"
-            :disabled="isEdit"
-          />
-        </UFormField>
-
-        <UFormField name="accountId" label="Konto" required>
-          <SelectsAccounts v-model="state.accountId" class="w-full" />
-        </UFormField>
-
-        <UiInputNumber
+        <UiAmountField
           v-model="state.amount"
-          :min="0.01"
-          :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
-          :step="50"
-          placeholder="0,00"
-          name="amount"
-          :label="
-            state.type === TRANSACTION_TYPES.INVESTMENT_SELL
-              ? 'Kwota (PLN) — środki zwrócone'
-              : 'Kwota (PLN) — środki wydane'
-          "
-          :format-options="{
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          }"
-          required
+          label="Kwota"
+          :hint="isSell ? 'na konto' : 'z konta'"
         />
 
-        <UiInputNumber
-          v-model="state.quantity"
-          :min="0.000001"
-          :max="999999999"
-          :step="1"
-          placeholder="np. 10 (opcjonalnie)"
-          name="quantity"
-          label="Ilość / Liczba jednostek (opcjonalnie)"
-          :format-options="{ maximumFractionDigits: 6 }"
-          :required="false"
-        />
-
-        <UFormField name="date" label="Data" required>
-          <UiInputDate v-model="date" :range="false" class="w-full" />
-        </UFormField>
-
-        <UiInput
-          v-model="state.name"
-          name="name"
-          label="Nazwa"
-          :placeholder="defaultName || 'Nazwa transakcji'"
-          @input="nameManual = true"
-        />
-
-        <div
-          v-if="!isEdit"
-          class="rounded-lg border border-default p-3 space-y-3"
-        >
-          <UCheckbox
-            v-model="updateMarketValue"
-            label="Zaktualizuj wartość rynkową"
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <UiInput
+            v-model="state.name"
+            name="name"
+            label="Nazwa"
+            :placeholder="defaultName || 'Nazwa transakcji'"
           />
-          <template v-if="updateMarketValue">
-            <p v-if="selectedAsset" class="text-xs text-muted">
-              Aktualna:
-              <span class="font-mono font-medium text-foreground">
-                {{ formatCurrency(selectedAsset.currentValue) }}
-              </span>
-            </p>
-            <UiInputNumber
-              v-model="marketValue"
-              :min="0.01"
-              :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
-              :step="100"
-              placeholder="0,00"
-              label="Nowa wartość rynkowa (PLN)"
-              :format-options="{
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              }"
-              :required="false"
-            />
-          </template>
+
+          <UiDateField
+            v-model="state.date"
+            name="date"
+            label="Data"
+            required
+            quick
+          />
         </div>
 
+        <!-- a trade left without an asset (it was deleted) can get another -->
+        <UFormField name="assetId" label="Aktywo" required>
+          <UiChipPicker
+            v-model="state.assetId"
+            collapsible
+            class="rounded-xl border border-default bg-elevated/30 p-3"
+            :groups="assetGroups"
+            :loading="assetsStore.loading"
+            :disabled="isEdit && !!preselectedAssetId"
+            search-placeholder="Szukaj aktywa..."
+            empty-text="Brak aktywów"
+            list-class="max-h-44"
+          />
+        </UFormField>
+
+        <UFormField
+          name="accountId"
+          :label="isSell ? 'Na konto' : 'Z konta'"
+          required
+        >
+          <UiChipPicker
+            v-model="state.accountId"
+            collapsible
+            class="rounded-xl border border-default bg-elevated/30 p-3"
+            :groups="accountGroups"
+            :loading="accountsStore.loading"
+            search-placeholder="Szukaj konta lub banku..."
+            empty-text="Brak kont"
+            list-class="max-h-44"
+          />
+        </UFormField>
+
+        <!-- a new trade can value the asset at once, to correct by hand -->
+        <UFormField v-if="!isEdit" label="Nowa wycena" :help="valuationHelp">
+          <template #hint>
+            <USwitch
+              v-model="saveValuation"
+              size="sm"
+              aria-label="Zapisz wycenę"
+            />
+          </template>
+          <UInputNumber
+            v-model="marketValue"
+            :disabled="!saveValuation"
+            :min="0"
+            :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
+            :increment="false"
+            :decrement="false"
+            :step-snapping="false"
+            placeholder="0,00"
+            locale="pl-PL"
+            class="w-full"
+            :format-options="{
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }"
+          />
+        </UFormField>
+
         <UiTextarea
+          v-if="showDescription"
           v-model="state.description"
           name="description"
-          label="Opis (opcjonalnie)"
+          label="Opis"
           placeholder="Notatka..."
           :required="false"
           :rows="2"
         />
-
-        <UiModalButtons
-          :label="
-            isEdit
-              ? 'Zapisz'
-              : state.type === TRANSACTION_TYPES.INVESTMENT_SELL
-                ? 'Zapisz sprzedaż'
-                : 'Zapisz zakup'
-          "
-          :loading="loading"
-          type="primary"
-          @cancel="open = false"
+        <UButton
+          v-else
+          label="Dodaj opis"
+          icon="i-lucide-plus"
+          variant="link"
+          color="neutral"
+          class="px-0"
+          @click="showDescription = true"
         />
       </UForm>
+    </template>
+    <template #footer>
+      <UiModalButtons
+        :form="formId"
+        :disabled="!!row && !changed"
+        :label="isEdit ? 'Zapisz' : isSell ? 'Zapisz sprzedaż' : 'Zapisz zakup'"
+        :loading="loading"
+        type="primary"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

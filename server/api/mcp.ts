@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   const user = token ? await verifyMcpToken(token) : null
 
   if (!user) {
-    throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+    throw apiError(401, ERROR_CODES.UNAUTHORIZED)
   }
 
   event.context.userSession = { user, loggedInAt: new Date().toISOString() }

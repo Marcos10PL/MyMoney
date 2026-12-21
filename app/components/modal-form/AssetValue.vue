@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import { assetSnapshotSchema } from '~/schemas'
-import type { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
-import { type CalendarDate, parseDate } from '@internationalized/date'
+import { assetSnapshotSchema, type AssetSnapshotBody } from '#shared/schemas'
 
 const { assetId, row = null } = defineProps<{
   assetId: string
@@ -11,65 +8,31 @@ const { assetId, row = null } = defineProps<{
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
-const { showError, showSuccess } = useToasts()
-
-type Schema = z.output<typeof assetSnapshotSchema>
-
-const state = reactive<Partial<Schema>>({ value: undefined, date: todayIso() })
-const date = shallowRef<CalendarDate | undefined>(parseDate(todayIso()))
-
-watch(
-  open,
-  (isOpen) => {
-    if (!isOpen) return
-    if (row) {
-      state.value = row.value
-      state.date = row.date
-      date.value = parseDate(row.date)
-    } else {
-      const today = todayIso()
-      state.value = undefined
-      state.date = today
-      date.value = parseDate(today)
-    }
-  },
-  { immediate: true }
-)
-
-watch(date, (d) => {
-  state.date = d ? d.toString() : (row?.date ?? todayIso())
+const state = reactive<Partial<AssetSnapshotBody>>({
+  value: row?.value,
+  date: row?.date ?? todayIso(),
 })
 
-const loading = ref(false)
-
-const onSubmit = async (event: FormSubmitEvent<Schema>) => {
-  loading.value = true
-  try {
-    if (row) {
-      await $fetch(`/api/investments/assets/${assetId}/snapshots/${row.id}`, {
-        method: 'PATCH',
-        body: event.data,
-      })
-      showSuccess('Pomiar został zaktualizowany')
-    } else {
-      await $fetch(`/api/investments/assets/${assetId}/snapshots`, {
-        method: 'POST' as never,
-        body: event.data,
-      })
-      showSuccess('Pomiar został zapisany')
-    }
-    emit('close', true)
-  } catch {
-    showError(
+const { loading, changed, onSubmit, formId } = useModalForm<AssetSnapshotBody>(
+  state,
+  {
+    save: (body) =>
       row
-        ? 'Nie udało się zaktualizować pomiaru'
-        : 'Nie udało się zapisać pomiaru'
-    )
-  } finally {
-    await modalCloseAnimation()
-    loading.value = false
+        ? $fetch(`/api/investments/assets/${assetId}/snapshots/${row.id}`, {
+            method: 'PUT',
+            body,
+          })
+        : $fetch(`/api/investments/assets/${assetId}/snapshots`, {
+            method: 'POST',
+            body,
+          }),
+    success: row ? 'Pomiar został zaktualizowany' : 'Pomiar został zapisany',
+    error: row
+      ? 'Nie udało się zaktualizować pomiaru'
+      : 'Nie udało się zapisać pomiaru',
+    close: () => emit('close', true),
   }
-}
+)
 </script>
 
 <template>
@@ -79,6 +42,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
   >
     <template #body>
       <UForm
+        :id="formId"
         :schema="assetSnapshotSchema"
         :state="state"
         class="space-y-4"
@@ -88,7 +52,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           v-model="state.value"
           name="value"
           label="Wartość rynkowa (PLN)"
-          :min="0.01"
+          :min="0"
           :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
           :step="100"
           placeholder="0,00"
@@ -98,16 +62,18 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
           }"
           required
         />
-        <UFormField name="date" label="Data pomiaru">
-          <UiInputDate v-model="date" :range="false" class="w-full" />
-        </UFormField>
-        <UiModalButtons
-          label="Zapisz"
-          :loading="loading"
-          type="primary"
-          @cancel="open = false"
-        />
+        <UiDateField v-model="state.date" name="date" label="Data pomiaru" />
       </UForm>
+    </template>
+    <template #footer>
+      <UiModalButtons
+        :form="formId"
+        :disabled="!!row && !changed"
+        label="Zapisz"
+        :loading="loading"
+        type="primary"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

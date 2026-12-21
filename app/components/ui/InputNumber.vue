@@ -4,7 +4,6 @@ import type { InputProps } from '@nuxt/ui'
 const {
   required = true,
   disabled = false,
-  size = 'md',
   label = '',
   autofocus = false,
   stepSnapping = false,

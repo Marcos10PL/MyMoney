@@ -8,6 +8,7 @@ const { align = 'center', type = 'info' } = defineProps<{
   variant?: ButtonProps['variant']
   size?: ButtonProps['size']
   color?: ButtonProps['color']
+  tooltip?: string
 }>()
 </script>
 
@@ -15,16 +16,20 @@ const { align = 'center', type = 'info' } = defineProps<{
   <UPopover
     :content="{
       align,
+      // no focus back on the button: it would bring the tooltip up again
+      onCloseAutoFocus: (e: Event) => e.preventDefault(),
     }"
   >
-    <UButton
-      :size="size"
-      :color="color ? color : type === 'warning' ? 'warning' : 'neutral'"
-      :variant="variant || 'outline'"
-      class="cursor-pointer"
-      :icon="type === 'warning' ? 'lucide:alert-triangle' : 'lucide:info'"
-      @click.stop
-    />
+    <UTooltip :text="tooltip" :disabled="!tooltip">
+      <UButton
+        :size="size"
+        :color="color ? color : type === 'warning' ? 'warning' : 'neutral'"
+        :variant="variant || 'outline'"
+        class="cursor-pointer"
+        :icon="type === 'warning' ? 'i-lucide-triangle-alert' : 'i-lucide-info'"
+        @click.stop
+      />
+    </UTooltip>
 
     <template #content>
       <slot>

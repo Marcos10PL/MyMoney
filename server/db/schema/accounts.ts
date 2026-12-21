@@ -1,7 +1,6 @@
 import {
   boolean,
   index,
-  numeric,
   pgEnum,
   pgTable,
   text,
@@ -12,16 +11,11 @@ import { users } from './users'
 import { banks } from './banks'
 
 export const accountTypesEnum = pgEnum('account_types', [
-  'checking',
-  'savings',
-  'deposit',
+  'bank',
   'investment',
-  'wallet',
-  'home',
+  'cash',
   'other',
 ])
-
-export const durationEnum = pgEnum('duration', ['indefinite', 'fixed'])
 
 export const accounts = pgTable(
   'accounts',
@@ -38,15 +32,9 @@ export const accounts = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     type: accountTypesEnum('type').notNull(),
-    percentage: numeric('percentage', { precision: 5, scale: 2 }),
 
-    isFree: boolean('is_free').notNull().default(false),
-    conditions: text('conditions'),
-
-    startDate: timestamp('start_date', { withTimezone: true }).notNull(),
-
-    duration: durationEnum('duration').notNull().default('indefinite'),
-    durationEndDate: timestamp('duration_end_date', { withTimezone: true }),
+    // a deposit's maturity: the dashboard counts down to it
+    endDate: timestamp('end_date', { withTimezone: true }),
 
     isActive: boolean('is_active').notNull().default(true),
 

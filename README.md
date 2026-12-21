@@ -18,18 +18,18 @@ A personal finance management application for tracking bank accounts, transactio
 
 ## Tech Stack
 
-| Layer       | Technology                                     |
-| ----------- | ---------------------------------------------- |
-| Framework   | Nuxt 4 (Vue 3 + Nitro)                        |
-| UI          | Nuxt UI 4, Tailwind CSS 4                      |
-| State       | Pinia                                          |
-| Tables      | TanStack Vue Table                             |
-| Auth        | nuxt-auth-utils (server-side sessions)         |
-| Database    | PostgreSQL (recommended: Neon)                 |
-| ORM         | Drizzle ORM                                    |
-| Validation  | Zod                                            |
-| Language    | TypeScript 6                                   |
-| Package mgr | pnpm 11                                        |
+| Layer       | Technology                             |
+| ----------- | -------------------------------------- |
+| Framework   | Nuxt 4 (Vue 3 + Nitro)                 |
+| UI          | Nuxt UI 4, Tailwind CSS 4              |
+| State       | Pinia                                  |
+| Tables      | TanStack Vue Table                     |
+| Auth        | nuxt-auth-utils (server-side sessions) |
+| Database    | PostgreSQL (recommended: Neon)         |
+| ORM         | Drizzle ORM                            |
+| Validation  | Zod                                    |
+| Language    | TypeScript 6                           |
+| Package mgr | pnpm 11                                |
 
 ---
 
@@ -94,19 +94,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Environment Variables
 
-| Variable                | Required | Description                                    |
-| ----------------------- | -------- | ---------------------------------------------- |
+| Variable                | Required | Description                                   |
+| ----------------------- | -------- | --------------------------------------------- |
 | `NUXT_SESSION_PASSWORD` | Yes      | Session encryption key, minimum 32 characters |
-| `DATABASE_URL`          | Yes      | PostgreSQL connection string                   |
+| `DATABASE_URL`          | Yes      | PostgreSQL connection string                  |
 
 ### Connection string examples
 
 **Neon (cloud):**
+
 ```
 postgresql://username:password@ep-name.eu-central-1.aws.neon.tech/neondb?sslmode=require
 ```
 
 **Local PostgreSQL:**
+
 ```
 postgresql://postgres:postgres@localhost:5432/mymoney
 ```
@@ -115,17 +117,17 @@ postgresql://postgres:postgres@localhost:5432/mymoney
 
 ## Available Scripts
 
-| Command                    | Description                              |
-| -------------------------- | ---------------------------------------- |
-| `pnpm dev`                 | Start development server                 |
-| `pnpm build`               | Production build                         |
-| `pnpm preview`             | Preview production build                 |
-| `pnpm lint`                | Run ESLint + Prettier                    |
-| `pnpm typecheck`           | TypeScript type checking                 |
-| `pnpm db:generate`         | Generate Drizzle migration files         |
-| `pnpm db:migrate`          | Apply pending migrations                 |
-| `pnpm db:studio`           | Open Drizzle Studio (database GUI)       |
-| `pnpm script:create-admin` | Create an admin user interactively       |
+| Command                    | Description                        |
+| -------------------------- | ---------------------------------- |
+| `pnpm dev`                 | Start development server           |
+| `pnpm build`               | Production build                   |
+| `pnpm preview`             | Preview production build           |
+| `pnpm lint`                | Run ESLint + Prettier              |
+| `pnpm typecheck`           | TypeScript type checking           |
+| `pnpm db:generate`         | Generate Drizzle migration files   |
+| `pnpm db:migrate`          | Apply pending migrations           |
+| `pnpm db:studio`           | Open Drizzle Studio (database GUI) |
+| `pnpm script:create-admin` | Create an admin user interactively |
 
 ---
 
@@ -190,6 +192,7 @@ postgresql://postgres:postgres@localhost:5432/mymoney
 Account balances are calculated dynamically in `GET /api/stats` by summing all transactions. No balance column is stored in the database.
 
 Rules:
+
 - **income** → `+amount`
 - **expense** → `-amount`
 - **transfer** with `toAccountId` set → `-amount` from the source account
@@ -198,6 +201,7 @@ Rules:
 - **loan_returned** → `+amount`
 
 Every internal transfer creates **2 rows** in the `transactions` table:
+
 - Outgoing leg: `accountId=from`, `toAccountId=to`
 - Incoming leg: `accountId=to`, `toAccountId=null`
 
@@ -207,14 +211,14 @@ Every internal transfer creates **2 rows** in the `transactions` table:
 
 ### `users`
 
-| Column    | Type      | Notes              |
-| --------- | --------- | ------------------ |
-| id        | UUID (PK) |                    |
-| login     | TEXT      | Unique             |
-| password  | TEXT      | scrypt hash        |
-| role      | ENUM      | `admin`            |
-| createdAt | TIMESTAMP |                    |
-| deletedAt | TIMESTAMP | Soft delete        |
+| Column    | Type      | Notes       |
+| --------- | --------- | ----------- |
+| id        | UUID (PK) |             |
+| login     | TEXT      | Unique      |
+| password  | TEXT      | scrypt hash |
+| role      | ENUM      | `admin`     |
+| createdAt | TIMESTAMP |             |
+| deletedAt | TIMESTAMP | Soft delete |
 
 ### `banks`
 
@@ -313,12 +317,12 @@ Paginated responses include an additional `pagination` object:
 
 ### Categories
 
-| Method | Path                   | Description      |
-| ------ | ---------------------- | ---------------- |
-| GET    | `/api/categories`      | List categories  |
-| POST   | `/api/categories`      | Create category  |
-| PUT    | `/api/categories/[id]` | Update category  |
-| DELETE | `/api/categories/[id]` | Delete category  |
+| Method | Path                   | Description     |
+| ------ | ---------------------- | --------------- |
+| GET    | `/api/categories`      | List categories |
+| POST   | `/api/categories`      | Create category |
+| PUT    | `/api/categories/[id]` | Update category |
+| DELETE | `/api/categories/[id]` | Delete category |
 
 ### Transactions
 
@@ -332,23 +336,23 @@ Paginated responses include an additional `pagination` object:
 
 **Query parameters for `GET /api/transactions`:**
 
-| Parameter     | Type     | Description                          |
-| ------------- | -------- | ------------------------------------ |
-| `page`        | number   | Page number (default: 1)             |
-| `limit`       | number   | Results per page (default: 10)       |
-| `accountIds`  | string[] | Filter by account IDs                |
-| `categoryIds` | string[] | Filter by category IDs               |
-| `type`        | string   | Filter by transaction type           |
-| `dateFrom`    | string   | Start date (ISO 8601)                |
-| `dateTo`      | string   | End date (ISO 8601)                  |
-| `search`      | string   | Search in transaction name           |
-| `sortBy`      | string   | `date`, `amount`, or `name`          |
-| `sortOrder`   | string   | `asc` or `desc`                      |
+| Parameter     | Type     | Description                    |
+| ------------- | -------- | ------------------------------ |
+| `page`        | number   | Page number (default: 1)       |
+| `limit`       | number   | Results per page (default: 10) |
+| `accountIds`  | string[] | Filter by account IDs          |
+| `categoryIds` | string[] | Filter by category IDs         |
+| `type`        | string   | Filter by transaction type     |
+| `dateFrom`    | string   | Start date (ISO 8601)          |
+| `dateTo`      | string   | End date (ISO 8601)            |
+| `search`      | string   | Search in transaction name     |
+| `sortBy`      | string   | `date`, `amount`, or `name`    |
+| `sortOrder`   | string   | `asc` or `desc`                |
 
 ### Stats
 
-| Method | Path         | Description                                                        |
-| ------ | ------------ | ------------------------------------------------------------------ |
+| Method | Path         | Description                                                       |
+| ------ | ------------ | ----------------------------------------------------------------- |
 | GET    | `/api/stats` | Dashboard data: account balances, totals, top categories, debtors |
 
 ---

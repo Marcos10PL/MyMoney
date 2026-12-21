@@ -1,0 +1,81 @@
+<script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
+const { account, showBank = false } = defineProps<{
+  account: Account
+  transactionsLink: RouteLocationRaw
+  // grouped by type: the institution instead
+  showBank?: boolean
+}>()
+const emit = defineEmits<{ edit: []; delete: [] }>()
+
+const ending = computed(() => {
+  if (!account.endDate) return null
+  const days = daysUntil(account.endDate)
+  if (days < 0)
+    return { text: `zakończone ${formatDate(account.endDate)}`, class: '' }
+  return {
+    text: `kończy się za ${days} ${plural(days, ['dzień', 'dni', 'dni'])}`,
+    class: 'text-warning',
+  }
+})
+</script>
+
+<template>
+  <div
+    role="button"
+    tabindex="0"
+    class="group flex flex-col gap-3 rounded-xl border bg-muted cursor-pointer transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    :class="
+      account.isActive
+        ? 'p-4 border-default'
+        : 'p-3.75 opacity-80 border-2 border-dashed border-accented'
+    "
+    @click="emit('edit')"
+    @keydown.enter.self="emit('edit')"
+  >
+    <div class="flex items-start gap-3">
+      <span
+        class="size-9 rounded-lg flex items-center justify-center shrink-0"
+        :class="ACCOUNT_TYPE_VISUALS[account.type].box"
+      >
+        <UIcon :name="ACCOUNT_TYPE_VISUALS[account.type].icon" class="size-4" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-medium text-highlighted truncate">
+          {{ account.name }}
+        </p>
+        <p class="text-caption text-muted truncate">
+          {{
+            showBank
+              ? (account.bank?.name ?? 'Bez instytucji')
+              : ACCOUNT_TYPES_LABELS[account.type]
+          }}
+          <template v-if="!account.isActive"> · nieaktywne</template>
+          <template v-if="ending">
+            · <span :class="ending.class">{{ ending.text }}</span>
+          </template>
+        </p>
+      </div>
+      <UiCardActions>
+        <UiActionButton
+          icon="i-lucide-list"
+          label="Transakcje"
+          :to="transactionsLink"
+        />
+        <UiActionButton action="delete" @click="emit('delete')" />
+      </UiCardActions>
+    </div>
+
+    <div class="flex items-baseline justify-between gap-8 mt-auto">
+      <p class="min-w-0 text-caption text-dimmed truncate">
+        {{ account.description }}
+      </p>
+      <p
+        class="text-lg leading-none font-bold text-highlighted shrink-0 tabular-nums"
+      >
+        <UiAmount :value="account.balance" :options="{ includeZero: true }" />
+      </p>
+    </div>
+  </div>
+</template>

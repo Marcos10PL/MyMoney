@@ -40,12 +40,10 @@ export const transactions = pgTable(
       onDelete: 'set null',
     }),
 
-    // for transfer
     toAccountId: uuid('to_account_id').references(() => accounts.id, {
       onDelete: 'set null',
     }),
 
-    // for loan_returned
     transactionId: uuid('transaction_id').references(
       (): AnyPgColumn => transactions.id,
       {
@@ -53,14 +51,11 @@ export const transactions = pgTable(
       }
     ),
 
-    // for loan_given / loan_returned
     counterparty: text('counterparty'),
 
-    // for investment_buy / investment_sell
     assetId: uuid('asset_id').references((): AnyPgColumn => assets.id, {
       onDelete: 'set null',
     }),
-    quantity: numeric('quantity', { precision: 15, scale: 6 }),
 
     type: transactionTypeEnum('type').notNull(),
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),

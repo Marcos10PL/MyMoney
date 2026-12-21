@@ -7,9 +7,29 @@ const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 })
 
-/** 'YYYY-MM-DD' of the given moment in APP_TIMEZONE */
 export const toIsoDay = (date: Date = new Date()) => dayFormatter.format(date)
 
 export const todayIso = () => toIsoDay()
 
-export const isNotFutureDay = (iso: string) => iso.slice(0, 10) <= todayIso()
+// days are stored at a time of that day in UTC, so its UTC date
+export const daysUntil = (iso: string) =>
+  Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
+
+export const monthCount = (from: string, to: string) =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+  Number(to.slice(5, 7)) -
+  Number(from.slice(5, 7)) +
+  1
+
+export const monthKey = (day: string | { toString: () => string }) =>
+  day.toString().slice(0, 7)
+
+// earliest date the app accepts; catches typos like 0202 instead of 2026
+export const MIN_DATE = '2000-01-01'
+
+export const isNotFutureDay = (day: string) => day <= todayIso()
+
+export const isNotBeforeMinDay = (day: string) => day >= MIN_DATE
+
+export const samePeriod = (a: Period, b: Period) =>
+  a.from === b.from && a.to === b.to

@@ -1,9 +1,8 @@
 <script lang="ts" setup>
 useHead({ title: 'Przegląd' })
 
-const { data: stats, pending } = useDashboardStats()
+const { data: stats, loading: statsLoading } = useDashboardStats()
 const totals = computed(() => stats.value?.totals)
-const statsLoading = computed(() => pending.value && !stats.value)
 
 // client-only clock, ticks at the start of every minute
 const now = ref<Date | null>(null)
@@ -72,7 +71,11 @@ const today = computed(() => {
         :income="stats?.topIncomeCategories"
         :loading="statsLoading"
       />
-      <DashboardInvestmentStructure class="@5xl/main:col-span-5" />
+      <DashboardInvestmentStructure
+        :investments="stats?.investments"
+        :loading="statsLoading"
+        class="@5xl/main:col-span-5"
+      />
     </div>
   </div>
 </template>

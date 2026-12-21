@@ -1,71 +1,62 @@
-import type { AccountBody } from '~/schemas'
+import type { AccountBody } from '#shared/schemas'
 
 export const useAccountsStore = defineStore('accounts', () => {
   const accounts = ref<Account[]>([])
   const loading = ref(false)
+  const loaded = ref(false)
+
+  const fetch = useRequestFetch()
 
   const fetchAccounts = async ({ force }: { force?: boolean } = {}) => {
-    if (accounts.value.length > 0 && !force) return
+    if (loaded.value && !force) return
 
     loading.value = true
     try {
-      const res = await $fetch<APIResponse<Account[]>>('/api/accounts')
-      if (res.success) accounts.value = res.data ?? []
-    } catch (error) {
-      if (import.meta.env.DEV) console.error('Error fetching accounts:', error)
-      throw error
+      const res = await fetch<APIResponse<Account[]>>('/api/accounts')
+      accounts.value = res.data
+      loaded.value = true
     } finally {
       loading.value = false
     }
   }
 
   const createAccount = async (body: AccountBody) => {
-    try {
-      const res = await $fetch<APIResponse<Account>>('/api/accounts', {
-        method: 'POST',
-        body,
-      })
-      if (res.success && res.data) accounts.value.unshift(res.data)
-    } catch (error) {
-      if (import.meta.env.DEV) console.error('Error creating account:', error)
-      throw error
-    }
+    const res = await $fetch<APIResponse<Account>>('/api/accounts', {
+      method: 'POST',
+      body,
+    })
+    accounts.value.unshift(res.data)
   }
 
   const updateAccount = async (id: string, body: AccountBody) => {
-    try {
-      const res = await $fetch<APIResponse<Account>>(`/api/accounts/${id}`, {
-        method: 'PUT',
-        body,
-      })
+    const res = await $fetch<APIResponse<Account>>(`/api/accounts/${id}`, {
+      method: 'PUT',
+      body,
+    })
+    const idx = accounts.value.findIndex((a) => a.id === id)
+    const old = accounts.value[idx]
 
-      if (res.success && res.data) {
-        const idx = accounts.value.findIndex((a) => a.id === id)
-        if (idx !== -1) accounts.value[idx] = res.data
+    if (old)
+      accounts.value[idx] = {
+        ...res.data,
+        balance: old.balance,
+        usageCount: old.usageCount,
       }
-    } catch (error) {
-      if (import.meta.env.DEV) console.error('Error updating account:', error)
-      throw error
-    }
   }
 
-  const deleteAccount = async (id: string) => {
-    try {
-      const res = await $fetch<APIResponse>(`/api/accounts/${id}`, {
-        method: 'DELETE',
-      })
-
-      if (res.success)
-        accounts.value = accounts.value.filter((a) => a.id !== id)
-    } catch (error) {
-      if (import.meta.env.DEV) console.error('Error deleting account:', error)
-      throw error
-    }
+  const deleteAccount = async (id: string, withTransfers = false) => {
+    await $fetch(`/api/accounts/${id}`, {
+      method: 'DELETE',
+      query: { withTransfers },
+    })
+    accounts.value = accounts.value.filter((a) => a.id !== id)
+    if (withTransfers) await fetchAccounts({ force: true })
   }
 
   return {
     accounts,
     loading,
+    loaded,
     fetchAccounts,
     createAccount,
     updateAccount,

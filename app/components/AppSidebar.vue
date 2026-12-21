@@ -11,23 +11,31 @@ const route = useRoute()
 const uiStore = useUiStore()
 const { hideAmounts } = storeToRefs(uiStore)
 
-const groups = computed<{ label?: string; items: NavigationMenuItem[] }[]>(() =>
-  NAV_GROUPS.map((g) => ({
-    label: g.label,
-    items: g.items.map((item) => ({
-      ...item,
-      active:
-        item.to === LINKS.DASHBOARD
-          ? undefined
-          : route.path.startsWith(item.to),
-    })),
+const fromMenu = (action: () => void) => () => {
+  if (!window.matchMedia('(min-width: 64rem)').matches) open.value = false
+  action()
+}
+const openSearch = fromMenu(() => (uiStore.commandPaletteOpen = true))
+const openAddTransaction = fromMenu(() => addTransaction())
+
+const items = computed<NavigationMenuItem[]>(() =>
+  NAV_ITEMS.map((item) => ({
+    ...item,
+    active:
+      item.to === LINKS.DASHBOARD ? undefined : route.path.startsWith(item.to),
   }))
 )
 </script>
 
 <template>
-  <USidebar v-model:open="open" variant="sidebar" collapsible="icon" rail>
-    <template #header="{ state }">
+  <USidebar
+    v-model:open="open"
+    variant="sidebar"
+    collapsible="icon"
+    rail
+    :menu="{ side: 'right' }"
+  >
+    <template #header="{ state, close }">
       <NuxtLink
         :to="LINKS.DASHBOARD"
         aria-label="MyMoney – przegląd"
@@ -35,6 +43,14 @@ const groups = computed<{ label?: string; items: NavigationMenuItem[] }[]>(() =>
       >
         <AppLogo :icon-only="state === 'collapsed'" :size="36" />
       </NuxtLink>
+      <UiIconButton
+        icon="i-lucide-x"
+        label="Zamknij menu"
+        color="neutral"
+        variant="ghost"
+        class="ms-auto lg:hidden"
+        @click="close"
+      />
     </template>
 
     <template #default="{ state }">
@@ -52,13 +68,13 @@ const groups = computed<{ label?: string; items: NavigationMenuItem[] }[]>(() =>
             block
             size="lg"
             aria-label="Dodaj transakcję (N)"
-            @click="addTransaction()"
+            @click="openAddTransaction"
           >
             <template v-if="state === 'expanded'" #trailing>
               <UKbd
                 value="N"
                 size="sm"
-                class="ms-auto bg-black/15 text-current ring-0"
+                class="ms-auto bg-black/15 text-current ring-0 max-lg:hidden"
               />
             </template>
           </UButton>
@@ -72,51 +88,36 @@ const groups = computed<{ label?: string; items: NavigationMenuItem[] }[]>(() =>
           <button
             type="button"
             aria-label="Szukaj"
-            class="w-full h-9 flex items-center gap-3 rounded-lg bg-primary/8 hover:bg-primary/15 px-2 text-sm text-muted hover:text-mm-violet-light transition-colors cursor-pointer overflow-hidden"
-            @click="uiStore.commandPaletteOpen = true"
+            class="w-full h-9 max-lg:h-11 max-lg:text-base flex items-center gap-3 rounded-lg bg-primary/8 hover:bg-primary/15 px-2 text-sm text-muted hover:text-mm-violet-light transition-colors cursor-pointer overflow-hidden"
+            @click="openSearch"
           >
             <UIcon name="i-lucide-search" class="size-5 shrink-0" />
             <template v-if="state === 'expanded'">
               <span class="flex-1 text-left">Szukaj...</span>
-              <UKbd value="Ctrl" size="sm" /><UKbd
+              <!-- shortcuts mean nothing on a phone -->
+              <UKbd value="Ctrl" size="sm" class="max-lg:hidden" /><UKbd
                 value="K"
                 size="sm"
-                class="-ml-1.5"
+                class="-ml-1.5 max-lg:hidden"
               />
             </template>
           </button>
         </UTooltip>
       </div>
 
-      <nav class="flex flex-col gap-4" aria-label="Menu główne">
-        <div v-for="(group, i) in groups" :key="i" class="relative">
-          <!-- centred: (1rem gap + 1.375rem header) / 2 - 1rem -->
-          <span
-            v-if="group.label && state === 'collapsed'"
-            aria-hidden="true"
-            class="absolute left-1/2 top-0.75 w-5 h-px -translate-x-1/2 -translate-y-1/2 bg-(--ui-text-dimmed)/60"
-          />
-          <!-- invisible, not removed: keeps its height -->
-          <p
-            v-if="group.label"
-            class="mm-label px-2 pb-1.5 whitespace-nowrap overflow-hidden"
-            :class="state === 'collapsed' && 'invisible'"
-          >
-            {{ group.label }}
-          </p>
-          <UNavigationMenu
-            :items="group.items"
-            orientation="vertical"
-            color="neutral"
-            :collapsed="state === 'collapsed'"
-            tooltip
-            :ui="
-              state === 'collapsed'
-                ? { link: 'size-9 justify-center p-0' }
-                : undefined
-            "
-          />
-        </div>
+      <nav aria-label="Menu główne">
+        <UNavigationMenu
+          :items="items"
+          orientation="vertical"
+          color="neutral"
+          :collapsed="state === 'collapsed'"
+          tooltip
+          :ui="
+            state === 'collapsed'
+              ? { link: 'size-9 justify-center p-0' }
+              : undefined
+          "
+        />
       </nav>
     </template>
 

@@ -1,178 +1,254 @@
 <script setup lang="ts">
 const store = useAccountsStore()
-const { showError } = useToasts()
-const { openAccount, confirm } = useModals()
+const banksStore = useBanksStore()
+const { openAccount, openAccountDelete, openBank, confirm } = useModals()
 
-const search = ref('')
-const accountType = ref<string[]>([])
-const isActive = ref<boolean>()
-const isFree = ref<boolean>()
-const duration = ref<string>()
-
-const filteredAccounts = computed(() => {
-  const term = search.value.trim().toLowerCase()
-
-  return store.accounts.filter((account) => {
-    const matchesSearch = account.name.toLowerCase().includes(term)
-
-    const matchesType =
-      !accountType.value.length || accountType.value.includes(account.type)
-
-    const matchesIsActive =
-      isActive.value === undefined || account.isActive === isActive.value
-
-    const matchesIsFree =
-      isFree.value === undefined || account.isFree === isFree.value
-
-    const matchesDuration =
-      duration.value === undefined || account.duration === duration.value
-
-    return (
-      matchesSearch &&
-      matchesType &&
-      matchesIsActive &&
-      matchesIsFree &&
-      matchesDuration
-    )
-  })
-})
-
-const columns = createColumns<Account>(
-  [
-    'name',
-    'type',
-    'description',
-    'percentage',
-    'bank',
-    'isFree',
-    'conditions',
-    'startDate',
-    'duration',
-    'durationEndDate',
-    'isActive',
-  ],
-  {
-    name: { isSortable: true },
-    type: {
-      mapValue: (_value, row) => ACCOUNT_TYPES_LABELS[row.type],
-    },
-    bank: {
-      mapValue: (_value, row) => row.bank?.name ?? '--',
-    },
-    startDate: { isDate: true, isSortable: true },
-    durationEndDate: { isDate: true, isSortable: true },
-    duration: {
-      mapValue: (_value, row) => ACCOUNT_DURATION_LABELS[row.duration],
-    },
-    isActive: { isBoolean: true },
-    isFree: { isBoolean: true },
-    percentage: { isPercentage: true, isSortable: true },
-    description: { isPopover: true },
-    conditions: { isPopover: true },
-  }
+const { pending: firstLoad } = usePageData(
+  'accounts-page',
+  () => Promise.all([store.fetchAccounts(), banksStore.fetchBanks()]),
+  'Nie udało się pobrać kont'
+)
+const showSkeleton = computed(
+  () => !store.loaded && (store.loading || firstLoad.value)
+)
+const showBanksSkeleton = computed(
+  () => !banksStore.loaded && (banksStore.loading || firstLoad.value)
 )
 
-const actionColumn = createActionColumn<Account>('Akcje', [
-  {
-    edit: true,
-    onClick: (account) => openAccount({ row: account }),
-  },
-  {
-    delete: true,
-    onClick: (account) => confirmDelete(account),
-  },
-])
+const active = computed(() => store.accounts.filter((a) => a.isActive))
+const inactive = computed(() => store.accounts.filter((a) => !a.isActive))
 
-const openCreateModal = () => openAccount({ row: null })
+const { usePreference } = usePreferencesStore()
+const showInactive = usePreference('accountsShowInactive', false)
+const shown = computed(() =>
+  showInactive.value ? store.accounts : active.value
+)
+const total = computed(() => sumBy(shown.value, (a) => a.balance))
 
-const confirmDelete = (account: Account) =>
-  confirm({
-    title: `Usuń konto '${account.name}'.`,
-    description:
-      'Czy na pewno chcesz usunąć to konto? Wszytskie transakcje związane z tym kontem zostaną również usunięte. Tej operacji nie można cofnąć.',
-    successMessage: 'Konto zostało usunięte',
-    errorMessage: 'Nie udało się usunąć konta',
-    onConfirm: async () => {
-      await store.deleteAccount(account.id)
-    },
-  })
+const byType = usePreference('accountsGroupByType', false)
 
-onMounted(async () => {
-  try {
-    await store.fetchAccounts()
-  } catch {
-    showError('Nie udało się pobrać kont')
+type Group = {
+  key: string
+  name: string
+  preset: { bankId?: string; type?: AppAccountType }
+  accounts: Account[]
+}
+
+const typeOrder = Object.keys(ACCOUNT_TYPES_LABELS)
+const byTypeOrder = (a: Group, b: Group) =>
+  typeOrder.indexOf(a.key) - typeOrder.indexOf(b.key)
+
+const byTotal = (a: Group & { total: number }, b: Group & { total: number }) =>
+  !a.key || !b.key ? (a.key ? -1 : 1) : b.total - a.total
+
+const groups = computed(() => {
+  const map = new Map<string, Group>()
+  for (const account of shown.value) {
+    const key = byType.value ? account.type : (account.bank?.id ?? '')
+    const group = map.get(key) ?? {
+      key,
+      name: byType.value
+        ? ACCOUNT_TYPES_LABELS[account.type]
+        : (account.bank?.name ?? 'Pozostałe'),
+      preset: byType.value
+        ? { type: account.type }
+        : { bankId: account.bank?.id },
+      accounts: [],
+    }
+    group.accounts.push(account)
+    map.set(key, group)
   }
+  return [...map.values()]
+    .map((g) => ({
+      ...g,
+      total: sumBy(g.accounts, (a) => a.balance),
+      accounts: g.accounts.sort(
+        (a, b) =>
+          Number(b.isActive) - Number(a.isActive) || b.balance - a.balance
+      ),
+    }))
+    .sort(byType.value ? byTypeOrder : byTotal)
 })
 
-const table = useTemplateRef('table')
-const columnVisibility = useLocalStorage('table-columns-orders', {})
+const addAccount = (preset: Group['preset'] = {}) =>
+  openAccount({ row: null, ...preset })
+const editAccount = (account: Account) => openAccount({ row: account })
+
+// every period: the default (this month) may well have none
+const accountLink = (account: Account) =>
+  transactionsLink({ accountId: account.id, period: RANGE_ALL })
+
+const deleteAccount = (account: Account) => openAccountDelete({ account })
+
+const bankCounts = (bankId: string) => {
+  const own = store.accounts.filter((a) => a.bank?.id === bankId)
+  const inactive = own.filter((a) => !a.isActive).length
+  return {
+    total: `${own.length} ${plural(own.length, ['konto', 'konta', 'kont'])}`,
+    inactive: inactive
+      ? `w tym ${inactive} ${plural(inactive, ['nieaktywne', 'nieaktywne', 'nieaktywnych'])}`
+      : null,
+  }
+}
+
+const sortedBanks = computed(() =>
+  [...banksStore.banks].sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+)
+
+const addBank = () => openBank({ row: null })
+
+// a renamed institution shows on the account cards too
+const editBank = async (bank: AppBank) => {
+  if (await openBank({ row: bank })) store.fetchAccounts({ force: true })
+}
+
+const deleteBank = (bank: AppBank) =>
+  confirm({
+    title: `Usuń instytucję '${bank.name}'.`,
+    description:
+      'Konta tej instytucji zostaną, tylko bez przypisanej instytucji. Tej operacji nie można cofnąć.',
+    successMessage: 'Instytucja została usunięta',
+    errorMessage: 'Nie udało się usunąć instytucji',
+    onConfirm: async () => {
+      await banksStore.deleteBank(bank.id)
+      await store.fetchAccounts({ force: true })
+    },
+  })
 </script>
 
 <template>
   <div>
     <SubHeader
-      v-model="columnVisibility"
-      :title="`Konta (${store.accounts.length})`"
+      title="Konta"
       create-button
       create-label="Dodaj konto"
-      :table="table"
-      :refresh-loading="store.loading"
-      @create="openCreateModal"
-      @refresh="store.fetchAccounts({ force: true })"
+      @create="addAccount()"
     />
 
-    <div class="my-4 flex flex-col lg:flex-row justify-between gap-2 flex-wrap">
-      <UInput
-        v-model="search"
-        placeholder="Szukaj po nazwie lub typie..."
-        icon="i-lucide-search"
-        class="w-full lg:max-w-xs"
-      />
-      <WrappersFilters class="w-full lg:w-fit ml-auto">
-        <div
-          class="*:w-full *:lg:w-52 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 w-full lg:w-fit ml-auto"
+    <div class="grid grid-cols-1 @5xl/main:grid-cols-12 gap-4 items-start">
+      <div class="@container/accounts @5xl/main:col-span-8 space-y-4">
+        <UCard
+          :ui="{
+            body: 'p-5 sm:p-5 flex flex-col items-start gap-3 @xl/main:flex-row @xl/main:items-center @xl/main:justify-between @xl/main:gap-4',
+          }"
         >
-          <SelectsAccountTypes v-model="accountType" clearable multiple />
-          <UiSelect
-            v-model="isFree"
-            clearable
-            :items="[
-              { label: 'Tylko darmowe', value: true },
-              { label: 'Tylko płatne', value: false },
-            ]"
-            placeholder="Tylko darmowe"
-          />
-          <UiSelect
-            v-model="isActive"
-            clearable
-            :items="[
-              { label: 'Tylko aktywne', value: true },
-              { label: 'Tylko nieaktywne', value: false },
-            ]"
-            placeholder="Tylko aktywne"
-          />
-          <SelectsAccountDurationTypes v-model="duration" clearable />
-        </div>
-      </WrappersFilters>
-    </div>
+          <div>
+            <p class="mm-label">
+              {{
+                showInactive
+                  ? 'Łącznie na wszystkich kontach'
+                  : 'Łącznie na aktywnych kontach'
+              }}
+            </p>
+            <UiSkeletonText
+              v-if="showSkeleton"
+              class="text-2xl font-bold mt-1"
+              width="w-48"
+            />
+            <p v-else class="text-2xl font-bold text-highlighted mt-1">
+              <UiAmount :value="total" :options="{ includeZero: true }" />
+            </p>
+          </div>
+          <div
+            class="self-end flex flex-col items-end gap-2 @xl/main:self-auto"
+          >
+            <USwitch
+              v-model="byType"
+              label="Grupuj po typie"
+              :ui="{ root: 'flex-row-reverse', wrapper: 'ms-0 me-2' }"
+            />
+            <USwitch
+              v-if="inactive.length"
+              v-model="showInactive"
+              :label="`Pokaż nieaktywne (${inactive.length})`"
+              :ui="{ root: 'flex-row-reverse', wrapper: 'ms-0 me-2' }"
+            />
+          </div>
+        </UCard>
 
-    <ClientOnly>
-      <UTable
-        ref="table"
-        v-model:column-visibility="columnVisibility"
-        :data="filteredAccounts"
-        :columns="[...columns, actionColumn]"
-        :loading="store.loading"
-        :empty="store.loading ? 'Ładowanie...' : 'Brak kont do wyświetlenia'"
-      />
-      <template #fallback>
-        <USkeleton
-          v-for="i in 15"
-          :key="i"
-          class="h-12 w-full rounded-md my-2"
+        <section v-if="showSkeleton" class="space-y-4">
+          <UiGroupHeaderSkeleton />
+          <div class="grid grid-cols-1 @3xl/accounts:grid-cols-2 gap-3">
+            <UiCardSkeleton v-for="i in 4" :key="i" />
+          </div>
+        </section>
+
+        <UiAddTile
+          v-else-if="!store.accounts.length"
+          label="Dodaj pierwsze konto"
+          class="w-full min-h-40"
+          @click="addAccount()"
         />
-      </template>
-    </ClientOnly>
+
+        <section v-for="group in groups" :key="group.key" class="space-y-4">
+          <div class="flex items-center gap-3 px-1">
+            <span class="flex items-center gap-2">
+              <h2 class="mm-label">{{ group.name }}</h2>
+              <UiAddButton
+                :label="
+                  group.preset.bankId || group.preset.type
+                    ? `Dodaj konto: ${group.name}`
+                    : 'Dodaj konto'
+                "
+                @click="addAccount(group.preset)"
+              />
+            </span>
+            <span class="flex-1 border-t border-default" />
+            <span class="text-sm text-muted tabular-nums">
+              <UiAmount :value="group.total" :options="{ includeZero: true }" />
+            </span>
+          </div>
+          <div class="grid grid-cols-1 @3xl/accounts:grid-cols-2 gap-3">
+            <AccountsCard
+              v-for="account in group.accounts"
+              :key="account.id"
+              :account="account"
+              :show-bank="byType"
+              :transactions-link="accountLink(account)"
+              @edit="editAccount(account)"
+              @delete="deleteAccount(account)"
+            />
+          </div>
+        </section>
+      </div>
+
+      <div
+        class="@5xl/main:col-span-4 @max-5xl/main:mt-2 @max-5xl/main:pt-6 @max-5xl/main:border-t @max-5xl/main:border-default"
+      >
+        <UiPanel title="Instytucje">
+          <ul v-if="showBanksSkeleton" class="divide-y divide-default">
+            <UiListRow v-for="i in 3" :key="i" loading subtitle="" />
+          </ul>
+          <ul v-else-if="sortedBanks.length" class="divide-y divide-default">
+            <UiListRow
+              v-for="bank in sortedBanks"
+              :key="bank.id"
+              :title="bank.name"
+            >
+              <template #subtitle>
+                <p class="text-caption text-muted truncate">
+                  {{ bankCounts(bank.id).total
+                  }}<template v-if="bankCounts(bank.id).inactive">,</template>
+                  <span v-if="bankCounts(bank.id).inactive" class="text-dimmed">
+                    {{ ` ${bankCounts(bank.id).inactive}` }}
+                  </span>
+                </p>
+              </template>
+              <template #trailing>
+                <UiActionButton action="edit" @click="editBank(bank)" />
+                <UiActionButton action="delete" @click="deleteBank(bank)" />
+              </template>
+            </UiListRow>
+          </ul>
+          <UiAddTile
+            v-if="!showBanksSkeleton"
+            label="Dodaj instytucję"
+            class="min-h-14"
+            :class="sortedBanks.length && 'mt-3'"
+            @click="addBank"
+          />
+        </UiPanel>
+      </div>
+    </div>
   </div>
 </template>

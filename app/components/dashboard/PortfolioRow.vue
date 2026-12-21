@@ -10,31 +10,27 @@ const sparkColor = computed(() =>
       : 'var(--mm-loss)'
 )
 
-const drifting = computed(
-  () => portfolio.assets.filter((a) => a.isDrifting).length
-)
+const counts = computed(() => portfolioCounts(portfolio))
 </script>
 
 <template>
   <NuxtLink
-    :to="LINKS.PORTFOLIOS"
+    :to="`${LINKS.PORTFOLIOS}/${portfolio.id}`"
     class="h-14 flex items-center gap-4 rounded-xl mm-inset hover:bg-mm-inset-hover px-3 transition-colors"
   >
     <div class="min-w-0 flex-1">
       <p class="font-semibold text-highlighted leading-6 truncate">
         {{ portfolio.name }}
       </p>
-      <p v-if="drifting" class="text-caption text-warning truncate">
-        {{ drifting }}
-        {{ plural(drifting, ['aktywo', 'aktywa', 'aktywów']) }} poza celem
-      </p>
-      <p v-else class="text-caption text-muted truncate">
-        {{ portfolio.assets.length }}
-        {{ plural(portfolio.assets.length, ['aktywo', 'aktywa', 'aktywów']) }}
+      <p class="text-caption text-muted truncate">
+        {{ counts.count
+        }}<span v-if="counts.drift" class="text-warning">{{
+          counts.drift
+        }}</span>
       </p>
     </div>
 
-    <DashboardSparkline
+    <UiSparkline
       v-if="portfolio.sparkline.length > 1"
       :values="portfolio.sparkline"
       :color="sparkColor"
@@ -51,9 +47,12 @@ const drifting = computed(
       <p
         v-if="changePercent !== null"
         class="text-caption tabular-nums"
-        :class="trendClass(changePercent, 1)"
+        :class="trendClass(portfolio.totalGain)"
       >
-        {{ formatSignedPercent(changePercent, 1) }}
+        <UiAmount
+          :value="portfolio.totalGain"
+          :options="{ includeZero: true, signed: true }"
+        />
       </p>
     </div>
   </NuxtLink>
