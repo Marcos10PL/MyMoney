@@ -17,7 +17,6 @@ watch(
     if (n !== undefined) hadDebtors.value = n > 0
   }
 )
-const { openDebtors } = useModals()
 
 const netWorthParts = computed(() => {
   const formatted = formatCurrency(totals.value?.netWorth ?? 0, {
@@ -57,11 +56,14 @@ const composition = computed(() => {
 const monthChanges = computed(() => {
   const history = stats?.netWorthHistory ?? []
   if (!history.length) return []
+
   const now = new Date()
   const iso = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+
   const thisStart = iso(now)
   const prevStart = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1))
+
   // value at the end of the day before `start`; null = no data
   const valueBefore = (start: string) =>
     history.filter((p) => p.date < start).at(-1)?.value ?? null
@@ -121,99 +123,27 @@ const series = computed(() => {
 
 const hasChartData = computed(() => (series.value[0]?.data.length ?? 0) > 1)
 
-const monthLabel = (ts: number, withYear = false) =>
-  new Date(ts).toLocaleDateString('pl-PL', {
-    month: withYear ? 'long' : 'short',
-    ...(withYear && { year: 'numeric' }),
-  })
+const monthLabel = (ts: number) =>
+  new Date(ts).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
 
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-
-const palette = computed(() =>
-  isDark.value
-    ? {
-        line: '#a78bfa',
-        marker: '#0f0d1a',
-        grid: '#1d1d2b',
-        cross: '#3a3456',
-        label: '#5f5f78',
-      }
-    : {
-        line: '#7c3aed',
-        marker: '#ffffff',
-        grid: '#e2e6ee',
-        cross: '#c4b5fd',
-        label: '#98a2b6',
-      }
-)
+const { isDark, money, describe, areaOptions } = useChartTheme()
 
 const chartOptions = computed<ApexOptions>(() => ({
-  chart: {
-    type: 'area',
-    background: 'transparent',
-    toolbar: { show: false },
-    zoom: { enabled: false },
-    animations: { enabled: true, speed: 400 },
-    parentHeightOffset: 0,
-    fontFamily: 'Public Sans, sans-serif',
-  },
-  theme: { mode: isDark.value ? 'dark' : 'light' },
-  colors: [palette.value.line],
-  stroke: { curve: 'smooth', width: 2.5 },
-  fill: {
-    type: 'gradient',
-    gradient: {
-      shadeIntensity: 1,
-      opacityFrom: 0.45,
-      opacityTo: 0.02,
-      stops: [0, 100],
-      colorStops: [
-        { offset: 0, color: '#8b5cf6', opacity: 0.45 },
-        { offset: 100, color: '#8b5cf6', opacity: 0.02 },
-      ],
-    },
-  },
-  dataLabels: { enabled: false },
-  markers: {
-    size: 0,
-    strokeColors: palette.value.line,
-    strokeWidth: 2,
-    colors: [palette.value.marker],
-    hover: { size: 5 },
-  },
-  grid: {
-    borderColor: palette.value.grid,
-    strokeDashArray: 4,
-    xaxis: { lines: { show: false } },
-    yaxis: { lines: { show: true } },
-    padding: { left: 0, right: 4, top: 0, bottom: 0 },
-  },
-  xaxis: {
-    type: 'datetime',
-    tooltip: { enabled: false },
-    axisBorder: { show: false },
-    axisTicks: { show: false },
-    crosshairs: {
-      show: true,
-      stroke: { color: palette.value.cross, width: 1, dashArray: 0 },
-    },
-    labels: {
-      style: { colors: palette.value.label, fontSize: '11px' },
-      formatter: (value: string) => monthLabel(Number(value)),
-    },
-  },
-  yaxis: { show: false },
-  legend: { show: false },
+  ...areaOptions(
+    true,
+    describe(
+      'Majątek netto',
+      (series.value[0]?.data ?? []).map((p) => p.y)
+    ),
+    series.value[0]?.data[0]?.x ?? 0,
+    series.value[0]?.data.at(-1)?.x ?? 0
+  ),
   tooltip: {
     theme: isDark.value ? 'dark' : 'light',
     custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
       const point = series.value[0]?.data[dataPointIndex]
       if (!point) return ''
-      const value = hideAmounts.value
-        ? '•••••'
-        : formatCurrency(point.y, { includeZero: true })
-      return `<div class="mm-chart-tip"><div>${monthLabel(point.x, true)}</div><strong>${value}</strong></div>`
+      return `<div class="mm-chart-tip"><div>${monthLabel(point.x)}</div><strong>${money(point.y)}</strong></div>`
     },
   },
 }))
@@ -232,7 +162,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             <p class="mm-label text-mm-violet-light!">Majątek netto</p>
 
             <!-- = number height: 2.5/3.5rem × 1.1 line-height -->
-            <USkeleton
+            <UiSkeleton
               v-if="loading"
               class="h-11 @lg:h-[3.85rem] w-80 max-w-full mt-1 rounded-xl"
             />
@@ -249,8 +179,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             </p>
 
             <p v-if="totals?.owed" class="mt-2 text-sm text-muted">
-              <UiAmount :value="(totals?.netWorth ?? 0) + totals.owed" />
-              po zwrocie pożyczek
+              w tym <UiAmount :value="totals.owed" /> do odzyskania
             </p>
           </div>
 
@@ -259,13 +188,14 @@ const chartOptions = computed<ApexOptions>(() => ({
             :items="RANGES.map((r) => ({ label: r.label, value: r.label }))"
             :content="false"
             size="xs"
+            class="w-full @lg:w-auto"
             aria-label="Zakres wykresu"
           />
         </div>
 
         <div class="mt-4 h-56 -mx-1">
           <ClientOnly>
-            <USkeleton v-if="loading" class="h-full w-full rounded-xl" />
+            <UiSkeleton v-if="loading" class="h-full w-full rounded-xl" />
             <apexchart
               v-else-if="hasChartData"
               type="area"
@@ -280,7 +210,7 @@ const chartOptions = computed<ApexOptions>(() => ({
               Brak danych w tym okresie
             </div>
             <template #fallback>
-              <USkeleton class="h-full w-full rounded-xl" />
+              <UiSkeleton class="h-full w-full rounded-xl" />
             </template>
           </ClientOnly>
         </div>
@@ -305,7 +235,12 @@ const chartOptions = computed<ApexOptions>(() => ({
               >{{ item.percent }}%</span
             >
           </div>
-          <USkeleton v-if="loading" class="h-8 w-40 mt-1 rounded-lg" />
+          <UiSkeletonText
+            v-if="loading"
+            class="text-2xl font-bold mt-1"
+            width="w-40"
+            inset
+          />
           <p v-else class="text-2xl font-bold text-highlighted mt-1">
             <UiAmount :value="item.value" :options="{ includeZero: true }" />
           </p>
@@ -318,25 +253,15 @@ const chartOptions = computed<ApexOptions>(() => ({
           </div>
         </div>
 
-        <USkeleton v-if="loading && hadDebtors" class="h-11 rounded-xl" />
-        <button
+        <UiSkeleton v-if="loading && hadDebtors" class="h-11 rounded-xl" />
+        <DashboardDebtorsButton
           v-else-if="stats?.debtors.length"
-          type="button"
-          class="flex items-center justify-between rounded-xl ring ring-warning/40 bg-warning/10 px-4 py-3 text-sm text-amber-700 dark:text-warning hover:bg-warning/15 transition-colors cursor-pointer"
-          @click="
-            openDebtors({
-              debtors: stats.debtors,
-              totalOwed: totals?.owed ?? 0,
-            })
-          "
-        >
-          <span>Do odzyskania ({{ stats.debtors.length }})</span>
-          <span class="font-bold"><UiAmount :value="totals?.owed" /></span>
-        </button>
+          :debtors="stats.debtors"
+        />
 
         <div class="flex flex-col gap-2">
           <template v-if="loading">
-            <USkeleton v-for="i in 2" :key="i" class="h-11 rounded-xl" />
+            <UiSkeleton v-for="i in 2" :key="i" class="h-11 rounded-xl" />
           </template>
           <div
             v-for="m in monthChanges"
@@ -346,7 +271,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             <p class="text-[13px] text-muted">{{ m.label }}</p>
             <p
               class="font-bold tabular-nums whitespace-nowrap"
-              :class="m.value == null ? 'text-dimmed' : trendClass(m.value, 0)"
+              :class="m.value == null ? 'text-dimmed' : netClass(m.value, 0)"
             >
               <template v-if="m.value == null">—</template>
               <template v-else>
@@ -367,27 +292,3 @@ const chartOptions = computed<ApexOptions>(() => ({
     </div>
   </section>
 </template>
-
-<style>
-.mm-chart-tip {
-  padding: 6px 10px;
-  font-size: 11px;
-  line-height: 1.3;
-  color: var(--ui-text-muted);
-  background: var(--ui-bg-elevated);
-  border: 1px solid var(--mm-hero-border);
-  border-radius: 8px;
-}
-.mm-chart-tip strong {
-  display: block;
-  font-size: 13px;
-  color: var(--ui-text-highlighted);
-  font-variant-numeric: tabular-nums;
-}
-.apexcharts-tooltip.apexcharts-theme-dark,
-.apexcharts-tooltip.apexcharts-theme-light {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-</style>

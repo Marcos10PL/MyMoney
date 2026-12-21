@@ -1,12 +1,11 @@
-import { updateTransactionBodySchema } from '~~/server/schema/body'
+import { transactionSchema } from '#shared/schemas'
 import { idParamSchema } from '~~/server/schema/query'
 
 export default defineEventHandler(async (event) => {
-  const { user } = getEventContext(event)
   const { id } = await getValidatedRouterParams(event, idParamSchema.parse)
-  const body = await readValidatedBody(event, updateTransactionBodySchema.parse)
+  const body = await readValidatedBody(event, transactionSchema.parse)
 
-  await updateTransaction(user.id, id, body)
+  await updateTransaction(userScope(event), id, body)
 
   return {
     success: true,

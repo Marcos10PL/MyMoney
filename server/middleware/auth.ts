@@ -10,11 +10,9 @@ export default defineEventHandler(async (event) => {
   if (isApi && !isAuthAction) {
     const session = await getUserSession(event)
 
-    if (!session || !session?.user) {
-      throw createError({
-        statusCode: 401,
-        statusMessage: 'Unauthorized',
-      })
+    if (!session?.user || !(await isActiveUser(session.user.id))) {
+      await clearUserSession(event)
+      throw apiError(401, ERROR_CODES.UNAUTHORIZED)
     }
 
     event.context.userSession = session

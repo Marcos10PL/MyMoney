@@ -1,63 +1,44 @@
 <script setup lang="ts">
-import { categorySchema } from '~/schemas'
-import type { z } from 'zod'
-import type { FormSubmitEvent } from '@nuxt/ui'
+import { categorySchema, type CategoryBody } from '#shared/schemas'
 
-const { row } = defineProps<{
+const { row, type } = defineProps<{
   row: Category | null
+  type?: AppCategoryType
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const store = useCategoriesStore()
-const { showError, showSuccess } = useToasts()
 
-type Schema = z.output<typeof categorySchema>
-const setDefaults = (): Schema => ({
+const state = reactive<CategoryBody>({
   name: row?.name ?? '',
-  type: row?.type ?? CATEGORY_TYPES.EXPENSE!,
+  type: row?.type ?? type ?? CATEGORY_TYPES.EXPENSE,
 })
 
-const state = reactive<Schema>(setDefaults())
-const loading = ref(false)
-
-watch(
-  () => open.value,
-  (isOpen) => {
-    if (!isOpen) return
-    Object.assign(state, setDefaults())
-  },
-  { immediate: true }
+const { loading, changed, onSubmit, formId } = useModalForm<CategoryBody>(
+  state,
+  {
+    save: (data) =>
+      row ? store.updateCategory(row.id, data) : store.createCategory(data),
+    success: row
+      ? 'Kategoria została zaktualizowana'
+      : 'Kategoria została dodana',
+    error: row
+      ? 'Nie udało się zaktualizować kategorii'
+      : 'Nie udało się dodać kategorii',
+    close: () => emit('close', true),
+  }
 )
 
-const onSubmit = async (event: FormSubmitEvent<Schema>) => {
-  loading.value = true
-  try {
-    if (row) {
-      await store.updateCategory(row.id, event.data)
-      showSuccess('Kategoria została zaktualizowana')
-    } else {
-      await store.createCategory(event.data)
-      showSuccess('Kategoria została dodana')
-    }
-    emit('close', true)
-  } catch (e) {
-    const statusCode = returnErrorStatus(e)
-    if (statusCode === 409) {
-      showError('Kategoria o takiej nazwie już istnieje')
-    } else {
-      showError(
-        row
-          ? 'Nie udało się zaktualizować kategorii'
-          : 'Nie udało się dodać kategorii'
-      )
-    }
-  } finally {
-    await modalCloseAnimation()
-    loading.value = false
-  }
-}
+const typeTiles = [CATEGORY_TYPES.EXPENSE, CATEGORY_TYPES.INCOME].map(
+  (value) => ({
+    value,
+    label: CATEGORY_TYPES_LABELS[value],
+    icon: TRANSACTION_TYPE_VISUALS[value].icon,
+    box: TRANSACTION_TYPE_VISUALS[value].box,
+  })
+)
 </script>
 
 <template>
@@ -67,6 +48,7 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
   >
     <template #body>
       <UForm
+        :id="formId"
         :schema="categorySchema"
         :state="state"
         class="space-y-4"
@@ -74,23 +56,32 @@ const onSubmit = async (event: FormSubmitEvent<Schema>) => {
       >
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
-          placeholder="Nazwa kategorii"
+          placeholder="np. Zakupy, Transport"
           autofocus
         />
 
         <UFormField name="type" label="Typ" required>
-          <SelectsCategoryTypes v-model="state.type" class="w-full" />
+          <UiTiles
+            v-model="state.type"
+            :items="typeTiles"
+            :disabled="!!row"
+            class="grid-cols-2"
+          />
         </UFormField>
-
-        <UiModalButtons
-          :label="row ? 'Zapisz' : 'Dodaj'"
-          :loading="loading"
-          type="primary"
-          @cancel="open = false"
-        />
       </UForm>
+    </template>
+    <template #footer>
+      <UiModalButtons
+        :form="formId"
+        :disabled="!!row && !changed"
+        :label="row ? 'Zapisz' : 'Dodaj'"
+        :loading="loading"
+        type="primary"
+        @cancel="open = false"
+      />
     </template>
   </UModal>
 </template>

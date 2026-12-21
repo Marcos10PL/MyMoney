@@ -8,23 +8,25 @@ const { align = 'center', type = 'info' } = defineProps<{
   variant?: ButtonProps['variant']
   size?: ButtonProps['size']
   color?: ButtonProps['color']
+  tooltip?: string
 }>()
 </script>
 
 <template>
-  <UPopover
-    :content="{
-      align,
-    }"
-  >
-    <UButton
-      :size="size"
-      :color="color ? color : type === 'warning' ? 'warning' : 'neutral'"
-      :variant="variant || 'outline'"
-      class="cursor-pointer"
-      :icon="type === 'warning' ? 'lucide:alert-triangle' : 'lucide:info'"
-      @click.stop
-    />
+  <UPopover :content="{ align }">
+    <UTooltip :text="tooltip" :disabled="!tooltip" ignore-non-keyboard-focus>
+      <UButton
+        :size="size"
+        :color="color ? color : type === 'warning' ? 'warning' : 'neutral'"
+        :variant="variant || 'outline'"
+        class="cursor-pointer"
+        :icon="type === 'warning' ? 'i-lucide-triangle-alert' : 'i-lucide-info'"
+        :aria-label="
+          tooltip ?? (type === 'warning' ? 'Ostrzeżenie' : 'Więcej informacji')
+        "
+        @click.stop
+      />
+    </UTooltip>
 
     <template #content>
       <slot>

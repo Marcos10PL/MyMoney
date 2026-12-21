@@ -1,13 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
+import { transactionSchema, transactionShape } from '#shared/schemas'
+import { idField } from '#shared/schemas/fields'
 import {
-  createTransactionBodySchema,
-  transactionBodyShape,
-  updateTransactionBodySchema,
-} from '~~/server/schema/body'
-import { idFieldSchema } from '~~/server/schema/fields'
-import { searchQuerySchema, transactionQueryFiltersSchema } from '~~/server/schema/query'
+  searchQuerySchema,
+  transactionQueryFiltersSchema,
+} from '~~/server/schema/query'
 import type { TransactionsQuery } from '~~/server/schema/query'
 
 const jsonResult = (data: unknown): CallToolResult => ({
@@ -21,6 +20,16 @@ const errorResult = (err: unknown): CallToolResult => ({
   ],
 })
 
+const safely =
+  <A extends unknown[]>(run: (...args: A) => Promise<unknown>) =>
+  async (...args: A): Promise<CallToolResult> => {
+    try {
+      return jsonResult(await run(...args))
+    } catch (err) {
+      return errorResult(err)
+    }
+  }
+
 const listTransactionsInputSchema = z.object({
   ...transactionQueryFiltersSchema.shape,
   ...searchQuerySchema.shape,
@@ -28,24 +37,20 @@ const listTransactionsInputSchema = z.object({
 })
 
 const updateTransactionInputShape = {
-  id: idFieldSchema,
-  ...transactionBodyShape,
+  id: idField,
+  ...transactionShape,
 }
 
 export const registerMcpTools = (server: McpServer, userId: string) => {
+  const user = forUser(userId)
+
   server.registerTool(
     'get_balance',
     {
       description:
         'Get account balances, net worth, debtors and top income/expense categories.',
     },
-    async () => {
-      try {
-        return jsonResult(await getDashboardStats(userId))
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(() => getDashboardStats(user))
   )
 
   server.registerTool(
@@ -54,13 +59,7 @@ export const registerMcpTools = (server: McpServer, userId: string) => {
       description:
         'List all accounts with their id, name, type and current balance. Use the id as accountId in add_transaction/update_transaction.',
     },
-    async () => {
-      try {
-        return jsonResult(await listAccounts(userId))
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(() => listAccounts(user))
   )
 
   server.registerTool(
@@ -69,48 +68,38 @@ export const registerMcpTools = (server: McpServer, userId: string) => {
       description:
         'List all categories with their id, name and type. Use the id as categoryId in add_transaction/update_transaction.',
     },
-    async () => {
-      try {
-        return jsonResult(await listCategories(userId))
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(() => listCategories(user))
   )
 
   server.registerTool(
     'list_transactions',
     {
       description:
-        'List transactions with optional filters. Also returns income/expense sums for the filtered range - use dateFrom/dateTo for a monthly summary.',
+        "List transactions with optional filters. Also returns income/expense sums for the filtered range - use dateFrom/dateTo for a monthly summary. Type adjustment is a balance correction with a signed amount (isOpening: the account's starting balance); it is not income or expense. account null: an investment trade from outside the app.",
       inputSchema: listTransactionsInputSchema,
     },
-    async (input) => {
-      try {
-        const query: TransactionsQuery = { page: 1, sortOrder: 'asc', ...input }
-        return jsonResult(await listTransactions(userId, query))
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(async (input) => {
+      const query: TransactionsQuery = { page: 1, sortOrder: 'asc', ...input }
+      const [list, summary] = await Promise.all([
+        listTransactions(user, query),
+        transactionsSummary(user, query),
+      ])
+      return { ...list, ...summary }
+    })
   )
 
   server.registerTool(
     'add_transaction',
     {
       description:
-        'Create a new transaction. Look up accountId/categoryId via list_accounts/list_categories first.',
-      inputSchema: transactionBodyShape,
+        'Create a new transaction. Look up accountId/categoryId via list_accounts/list_categories first. categoryId is required for income and expense. accountId may be left out only for investment_buy/investment_sell made outside the app (no balance moves). Balance adjustments are made in the app, not here.',
+      inputSchema: transactionShape,
     },
-    async (input) => {
-      try {
-        const body = createTransactionBodySchema.parse(input)
-        await createTransaction(userId, body)
-        return jsonResult({ message: 'Transaction created successfully' })
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(async (input) => {
+      const body = transactionSchema.parse(input)
+      await createTransaction(user, body)
+      return { message: 'Transaction created successfully' }
+    })
   )
 
   server.registerTool(
@@ -120,14 +109,10 @@ export const registerMcpTools = (server: McpServer, userId: string) => {
         'Update an existing transaction by id (full overwrite, same fields as add_transaction). Find the id via list_transactions first.',
       inputSchema: updateTransactionInputShape,
     },
-    async ({ id, ...input }) => {
-      try {
-        const body = updateTransactionBodySchema.parse(input)
-        await updateTransaction(userId, id, body)
-        return jsonResult({ message: 'Transaction updated successfully' })
-      } catch (err) {
-        return errorResult(err)
-      }
-    }
+    safely(async ({ id, ...input }) => {
+      const body = transactionSchema.parse(input)
+      await updateTransaction(user, id, body)
+      return { message: 'Transaction updated successfully' }
+    })
   )
 }

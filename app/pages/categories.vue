@@ -1,97 +1,145 @@
 <script setup lang="ts">
+useHead({ title: 'Kategorie' })
 const store = useCategoriesStore()
-const { showError } = useToasts()
+const { openCategory, openCategoryDelete } = useModals()
 
-const { openCategory, confirm } = useModals()
+const { pending } = usePageData(
+  'categories-page',
+  () => store.fetchCategories(),
+  'Nie udało się pobrać kategorii'
+)
 
-const search = ref('')
-const categoryType = ref('')
+const showSkeleton = computed(
+  () => !store.loaded && (store.loading || pending.value)
+)
 
-const filteredCategories = computed(() => {
-  const term = search.value.trim().toLowerCase()
+const { usePreference } = usePreferencesStore()
+const collapsed = usePreference('categoriesCollapsed', [])
+const toggle = (type: AppCategoryType) =>
+  (collapsed.value = toggleItem(collapsed.value, type))
 
-  return store.categories.filter((category) => {
-    const matchesSearch = category.name.toLowerCase().includes(term)
-
-    const matchesType =
-      !categoryType.value || category.type === categoryType.value
-
-    return matchesSearch && matchesType
-  })
+const search = reactive<Record<AppCategoryType, string>>({
+  expense: '',
+  income: '',
 })
 
-const columns = createColumns<Category>(['name', 'type'], {
-  name: { isSortable: true },
-  type: {
-    mapValue: (_value, row) => CATEGORY_TYPES_LABELS[row.type],
-  },
-})
-
-const actionColumn = createActionColumn<Category>('Akcje', [
-  {
-    edit: true,
-    onClick: (category) => openCategory({ row: category }),
-  },
-  {
-    delete: true,
-    onClick: (category) => confirmDelete(category),
-  },
-])
-
-const openCreateModal = () => openCategory({ row: null })
-
-const confirmDelete = (category: Category) =>
-  confirm({
-    title: `Usuń kategorię '${category.name}'.`,
-    description:
-      'Czy na pewno chcesz usunąć tę kategorię? Tej operacji nie można cofnąć.',
-    successMessage: 'Kategoria została usunięta',
-    errorMessage: 'Nie udało się usunąć kategorii',
-    onConfirm: async () => {
-      await store.deleteCategory(category.id)
-    },
-  })
-
-onMounted(async () => {
-  try {
-    await store.fetchCategories()
-  } catch {
-    showError('Nie udało się pobrać kategorii')
+const panels = computed(() => {
+  const of = (type: AppCategoryType) => {
+    const term = search[type].trim().toLowerCase()
+    const own = store.categories.filter((c) => c.type === type)
+    return {
+      total: own.length,
+      categories: own
+        .filter((c) => !term || c.name.toLowerCase().includes(term))
+        .sort(
+          (a, b) =>
+            b.transactionsCount - a.transactionsCount ||
+            a.name.localeCompare(b.name, 'pl')
+        ),
+    }
   }
+  return [
+    {
+      type: CATEGORY_TYPES.EXPENSE,
+      title: 'Wydatki',
+      ...of(CATEGORY_TYPES.EXPENSE),
+    },
+    {
+      type: CATEGORY_TYPES.INCOME,
+      title: 'Przychody',
+      ...of(CATEGORY_TYPES.INCOME),
+    },
+  ]
 })
+
+const addCategory = (type?: AppCategoryType) =>
+  openCategory({ row: null, type })
+const editCategory = (category: Category) => openCategory({ row: category })
+const deleteCategory = (category: Category) => openCategoryDelete({ category })
+
+const categoryLink = (category: Category) =>
+  transactionsLink({ categoryId: category.id, period: RANGE_ALL })
 </script>
 
 <template>
   <div>
     <SubHeader
-      :title="`Kategorie (${store.categories.length})`"
+      title="Kategorie"
       create-button
       create-label="Dodaj kategorię"
-      :refresh-loading="store.loading"
-      @create="openCreateModal"
-      @refresh="store.fetchCategories({ force: true })"
+      @create="addCategory()"
     />
 
-    <div class="my-4 flex flex-col sm:flex-row gap-2">
-      <UInput
-        v-model="search"
-        placeholder="Szukaj po nazwie lub typie..."
-        icon="i-lucide-search"
-        class="w-full sm:max-w-xs"
-      />
-      <SelectsCategoryTypes
-        v-model="categoryType"
-        clearable
-        class="w-full sm:w-xs"
-      />
+    <div class="space-y-4">
+      <UiPanel
+        v-for="panel in panels"
+        :key="panel.type"
+        :title="panel.title"
+        :add-label="`Dodaj kategorię: ${CATEGORY_TYPES_LABELS[panel.type].toLowerCase()}`"
+        @add="addCategory(panel.type)"
+      >
+        <template #actions>
+          <span
+            v-if="!showSkeleton"
+            class="text-caption text-dimmed tabular-nums"
+          >
+            {{ panel.total }}<span class="sr-only"> kategorii</span>
+          </span>
+          <UiActionButton
+            :icon="
+              collapsed.includes(panel.type)
+                ? 'i-lucide-chevron-down'
+                : 'i-lucide-chevron-up'
+            "
+            :label="collapsed.includes(panel.type) ? 'Rozwiń' : 'Zwiń'"
+            :subject="panel.title"
+            :expanded="!collapsed.includes(panel.type)"
+            class="-my-1 -me-1.5"
+            @click="toggle(panel.type)"
+          />
+        </template>
+
+        <template v-if="!collapsed.includes(panel.type)">
+          <UInput
+            v-if="showSkeleton || panel.total > SEARCH_FROM"
+            v-model="search[panel.type]"
+            :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
+            placeholder="Szukaj..."
+            :aria-label="`Szukaj: ${panel.title.toLowerCase()}`"
+            icon="i-lucide-search"
+            class="mb-3 w-full @xl/main:max-w-xs"
+          />
+
+          <div
+            v-if="showSkeleton"
+            class="grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-2"
+          >
+            <UiSkeleton v-for="n in 8" :key="n" class="h-11 rounded-lg" />
+          </div>
+          <div
+            v-else-if="panel.categories.length"
+            class="grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-2"
+          >
+            <CategoriesTile
+              v-for="category in panel.categories"
+              :key="category.id"
+              :category="category"
+              :transactions-link="categoryLink(category)"
+              @edit="editCategory(category)"
+              @delete="deleteCategory(category)"
+            />
+          </div>
+          <UiEmptyState v-else-if="panel.total"
+            >Nic nie znaleziono</UiEmptyState
+          >
+          <UiAddTile
+            v-else
+            label="Dodaj pierwszą kategorię"
+            class="w-full min-h-28"
+            @click="addCategory(panel.type)"
+          />
+        </template>
+      </UiPanel>
     </div>
-
-    <UTable
-      ref="table"
-      :data="filteredCategories"
-      :columns="[...columns, actionColumn]"
-      :loading="store.loading"
-      :empty="store.loading ? 'Ładowanie...' : 'Brak kategorii do wyświetlenia'"
-    />
   </div>
 </template>

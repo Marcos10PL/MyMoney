@@ -1,8 +1,12 @@
 <script setup lang="ts">
-defineProps<{
+const { cancelLabel = 'Anuluj' } = defineProps<{
   label: string
   loading?: boolean
   type: 'error' | 'primary'
+  form?: string
+  cancelLabel?: string
+  cancelDisabled?: boolean
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,21 +21,24 @@ const emit = defineEmits<{
         variant="subtle"
         color="neutral"
         type="button"
-        :disabled="loading"
+        size="lg"
+        :disabled="loading || cancelDisabled"
         block
         @click="emit('cancel')"
       >
-        Anuluj
+        {{ cancelLabel }}
       </UButton>
       <UButton
         :color="type === 'error' ? 'error' : 'primary'"
+        size="lg"
         block
         :loading="loading"
+        :disabled="disabled"
         type="submit"
+        :form="form"
         @click="emit('confirm')"
-        @keydown.enter="emit('confirm')"
       >
-        {{ label }}
+        <slot name="label">{{ label }}</slot>
       </UButton>
     </slot>
   </div>

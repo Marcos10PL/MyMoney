@@ -32,14 +32,14 @@ const bars = computed(() => [
 </script>
 
 <template>
-  <DashboardPanel title="Przepływy">
+  <UiPanel title="Przepływy">
     <div
       v-if="loading"
       class="grid grid-cols-2 gap-4 flex-1 min-h-28 items-end"
     >
-      <USkeleton v-for="i in 2" :key="i" class="h-full rounded-md" />
+      <UiSkeleton v-for="i in 2" :key="i" class="h-full rounded-md" />
     </div>
-    <DashboardAddTile
+    <UiAddTile
       v-else-if="empty"
       label="Dodaj pierwszą transakcję"
       class="flex-1 min-h-28"
@@ -61,5 +61,5 @@ const bars = computed(() => [
         <p class="text-caption text-muted mt-2">{{ bar.label }}</p>
       </div>
     </div>
-  </DashboardPanel>
+  </UiPanel>
 </template>

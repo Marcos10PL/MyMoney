@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Runs `onConfirm` and shows the toasts itself; closes with `true` on success
 const {
   confirmLabel = 'Usuń',
   type = 'error',

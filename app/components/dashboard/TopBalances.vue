@@ -9,9 +9,6 @@ const { accounts = [], loading = false } = defineProps<{
   loading?: boolean
 }>()
 
-const daysLeft = (iso: string) =>
-  Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
-
 const top = computed(() =>
   accounts
     .filter((a) => a.isActive)
@@ -19,49 +16,42 @@ const top = computed(() =>
     .slice(0, 5)
     .map((a) => ({
       ...a,
-      daysLeft: a.durationEndDate ? daysLeft(a.durationEndDate) : null,
+      daysLeft: a.endDate ? daysUntil(a.endDate) : null,
     }))
 )
 
-const subtitle = (a: AccountStats) => {
-  const typeLabel =
-    ACCOUNT_TYPES_LABELS[a.type as AppAccountType]?.replace(/^Konto /, '') ??
-    a.type
-  const first =
-    a.percentage != null
-      ? `${formatPercent(a.percentage)}%`
-      : typeLabel.toLowerCase()
-  return [a.bank, first].filter(Boolean).join(' · ')
-}
+const subtitle = (a: AccountStats) =>
+  a.bank ?? ACCOUNT_TYPES_LABELS[a.type].toLowerCase()
 </script>
 
 <template>
-  <DashboardPanel
+  <UiPanel
     title="Salda kont"
     link-label="Wszystkie"
     :link-to="LINKS.ACCOUNTS"
     add-label="Dodaj konto"
     @add="addAccount"
   >
-    <div v-if="loading" class="space-y-3">
-      <USkeleton v-for="i in 5" :key="i" class="h-12 rounded-xl" />
-    </div>
+    <ul v-if="loading" class="flex flex-col divide-y divide-default">
+      <UiListRow v-for="i in 5" :key="i" loading icon="" subtitle="">
+        <template #trailing />
+      </UiListRow>
+    </ul>
     <ul
       v-else-if="top.length"
       class="flex-1 flex flex-col divide-y divide-default"
     >
-      <li
+      <UiListRow
         v-for="a in top"
         :key="a.id"
-        class="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0"
+        :title="a.name"
+        :icon="ACCOUNT_TYPE_VISUALS[a.type].icon"
+        :icon-class="ACCOUNT_TYPE_VISUALS[a.type].box"
       >
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-medium text-highlighted truncate">
-            {{ a.name }}
-          </p>
+        <template #subtitle>
           <p
             v-if="a.daysLeft !== null && a.daysLeft >= 0"
-            class="text-caption text-warning truncate"
+            class="text-caption text-mm-warning-text truncate"
           >
             kończy się za {{ a.daysLeft }}
             {{ plural(a.daysLeft, ['dzień', 'dni', 'dni']) }}
@@ -69,21 +59,26 @@ const subtitle = (a: AccountStats) => {
           <p v-else class="text-caption text-muted truncate">
             {{ subtitle(a) }}
           </p>
-        </div>
-        <p class="font-bold text-highlighted shrink-0">
-          <UiAmount :value="a.balance" :options="{ includeZero: true }" />
-        </p>
-      </li>
+        </template>
+        <template #trailing>
+          <p class="font-bold text-highlighted">
+            <UiAmount :value="a.balance" :options="{ includeZero: true }" />
+          </p>
+        </template>
+      </UiListRow>
       <li v-if="top.length < 5" class="flex-1 flex pt-3">
-        <DashboardAddTile
+        <UiAddTile
           label="Dodaj konto"
           class="flex-1 min-h-14"
           @click="addAccount"
         />
       </li>
     </ul>
-    <p v-else class="text-sm text-dimmed my-auto text-center">
-      Brak aktywnych kont
-    </p>
-  </DashboardPanel>
+    <UiAddTile
+      v-else
+      :label="accounts.length ? 'Dodaj konto' : 'Dodaj pierwsze konto'"
+      class="flex-1 min-h-28"
+      @click="addAccount"
+    />
+  </UiPanel>
 </template>

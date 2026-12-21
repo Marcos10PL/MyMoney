@@ -4,7 +4,6 @@ import type { InputProps } from '@nuxt/ui'
 const {
   required = true,
   disabled = false,
-  size = 'md',
   label = '',
   autofocus = false,
   stepSnapping = false,
@@ -31,6 +30,9 @@ const model = defineModel<number | null>()
 
 <template>
   <UFormField :name :label :required :size class="w-full">
+    <template v-if="$slots.hint" #hint>
+      <slot name="hint" />
+    </template>
     <UInputNumber
       v-model="model"
       :placeholder

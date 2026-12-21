@@ -4,23 +4,22 @@ import {
   numeric,
   pgEnum,
   pgTable,
-  primaryKey,
   text,
   timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { users } from './users'
-import { accounts } from './accounts'
 
 export const assetTypesEnum = pgEnum('asset_types', [
-  'bonds',
+  'treasury_bonds',
+  'corporate_bonds',
   'etf',
+  'funds',
   'stocks',
-  'gold',
-  'real_estate',
+  'commodities',
   'crypto',
-  'cash',
+  'real_estate',
   'other',
 ])
 
@@ -35,7 +34,8 @@ export const assets = pgTable(
 
     name: text('name').notNull(),
     type: assetTypesEnum('type').notNull(),
-    value: numeric('value', { precision: 15, scale: 2 }).notNull().default('0'),
+    // the latest valuation; null while there is none (worth what was paid)
+    value: numeric('value', { precision: 15, scale: 2 }),
     currency: text('currency').notNull().default('PLN'),
     description: text('description'),
 
@@ -63,21 +63,5 @@ export const assetSnapshots = pgTable(
   (t) => [
     unique('asset_snapshots_asset_date_unique').on(t.assetId, t.date),
     index('asset_snapshots_asset_id_idx').on(t.assetId),
-  ]
-)
-
-export const assetAccounts = pgTable(
-  'asset_accounts',
-  {
-    assetId: uuid('asset_id')
-      .notNull()
-      .references(() => assets.id, { onDelete: 'cascade' }),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.assetId, t.accountId] }),
-    index('asset_accounts_asset_id_idx').on(t.assetId),
   ]
 )

@@ -3,7 +3,9 @@ import { Scrypt } from '@adonisjs/hash/drivers/scrypt'
 import prompts from 'prompts'
 import { db } from '../server/db/conn'
 import { users } from '../server/db/schema/index'
-import { USER_ROLES, VALIDATION } from '../shared/utils/const'
+
+const LOGIN_MIN_LENGTH = 3
+const PASSWORD_MIN_LENGTH = 8
 
 const hash = new Hash(new Scrypt({}))
 
@@ -20,13 +22,13 @@ const createAdmin = async () => {
       type: 'text',
       name: 'login',
       message: 'Enter admin login:',
-      validate: minLength(VALIDATION.LOGIN_MIN_LENGTH),
+      validate: minLength(LOGIN_MIN_LENGTH),
     },
     {
       type: 'password',
       name: 'password',
       message: 'Enter password:',
-      validate: minLength(VALIDATION.PASSWORD_MIN_LENGTH),
+      validate: minLength(PASSWORD_MIN_LENGTH),
     },
   ])
 
@@ -41,7 +43,7 @@ const createAdmin = async () => {
     await db.insert(users).values({
       login: response.login.trim(),
       password: hashedPassword,
-      role: USER_ROLES.ADMIN,
+      role: 'admin',
     })
 
     console.log(`Success - Admin ${response.login} has been created.`)

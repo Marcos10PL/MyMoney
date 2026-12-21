@@ -12,7 +12,8 @@ const { value, compact } = defineProps<{
   <span
     v-if="hideAmounts"
     class="inline-block h-[1.1em] bg-accented align-middle w-[4.5em] rounded-md"
-  ></span>
+    ><span class="sr-only">kwota ukryta</span></span
+  >
   <span v-else-if="compact" class="tabular-nums">{{
     formatCompact(value, { signed: options?.signed })
   }}</span>

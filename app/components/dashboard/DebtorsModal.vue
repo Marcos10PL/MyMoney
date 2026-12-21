@@ -11,7 +11,7 @@ const initials = (name: string) =>
 </script>
 
 <template>
-  <UModal :ui="{ body: 'py-2 sm:py-2', footer: 'justify-between' }">
+  <UModal :ui="{ body: 'py-4 sm:py-4', footer: 'justify-between' }">
     <template #title>
       <span class="flex items-center gap-2">
         Dłużnicy
@@ -19,7 +19,7 @@ const initials = (name: string) =>
           color="warning"
           variant="soft"
           size="sm"
-          class="bg-warning/20 text-amber-700 dark:text-warning tabular-nums"
+          class="bg-warning/20 text-mm-warning-text tabular-nums"
         >
           {{ debtors.length }}
         </UBadge>
@@ -28,29 +28,32 @@ const initials = (name: string) =>
 
     <template #body>
       <ul class="divide-y divide-default">
-        <li
+        <UiListRow
           v-for="debtor in debtors"
           :key="debtor.counterparty"
-          class="flex items-center gap-3 py-3"
+          :title="debtor.counterparty"
+          icon-class="bg-warning/15 text-mm-warning-text"
+          round
         >
-          <span
-            class="size-9 rounded-full bg-warning/15 flex items-center justify-center shrink-0 text-xs font-bold text-amber-700 dark:text-warning"
-          >
-            {{ initials(debtor.counterparty) }}
-          </span>
-          <span class="text-sm font-medium text-highlighted flex-1 min-w-0 truncate">
-            {{ debtor.counterparty }}
-          </span>
-          <span class="text-sm font-semibold tabular-nums text-amber-700 dark:text-warning shrink-0">
-            <UiAmount :value="debtor.amountToPay" />
-          </span>
-        </li>
+          <template #icon>
+            <span class="text-xs font-bold">
+              {{ initials(debtor.counterparty) }}
+            </span>
+          </template>
+          <template #trailing>
+            <span
+              class="text-sm font-semibold tabular-nums text-mm-warning-text"
+            >
+              <UiAmount :value="debtor.amountToPay" />
+            </span>
+          </template>
+        </UiListRow>
       </ul>
     </template>
 
     <template #footer>
       <span class="mm-label">Łącznie do odzyskania</span>
-      <span class="font-bold tabular-nums text-amber-700 dark:text-warning">
+      <span class="font-bold tabular-nums text-mm-warning-text">
         <UiAmount :value="totalOwed" />
       </span>
     </template>

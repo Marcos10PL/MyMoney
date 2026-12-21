@@ -4,7 +4,6 @@ import type { InputProps } from '@nuxt/ui'
 const {
   required = true,
   disabled = false,
-  size = 'md',
   type = 'text',
   label = '',
   autofocus = false,
@@ -21,6 +20,7 @@ const {
   maska?: string
   autofocus?: boolean
   maxLength?: number
+  autocomplete?: string
 }>()
 
 const showPass = ref(false)
@@ -33,13 +33,15 @@ const model = defineModel<string | number>()
       v-model="model"
       :type="type === 'password' && showPass ? 'text' : type"
       :placeholder
+      :aria-label="label ? undefined : placeholder"
       :size
       class="w-full"
       :class="inputClass"
       :ui="inputUI || { trailing: 'pe-1' }"
       :disabled
       :autofocus
-      :max-length
+      :maxlength="maxLength"
+      :autocomplete
     >
       <template v-if="type === 'password'" #trailing>
         <UButton

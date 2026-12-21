@@ -1,12 +1,14 @@
 export default defineNuxtPlugin(() => {
   const { fetch: refreshSession } = useUserSession()
-  const { showError } = useToasts()
 
   const originalFetch = globalThis.$fetch
   let loggingOut = false
 
   globalThis.$fetch = $fetch.create({
     onResponseError: async ({ response, request }) => {
+      if (import.meta.dev)
+        console.error(`${response.status} ${String(request)}`, response._data)
+
       const url = new URL(String(request), 'http://localhost')
       const isAuthEndpoint =
         url.pathname.endsWith('/api/auth/login') ||
@@ -17,8 +19,7 @@ export default defineNuxtPlugin(() => {
         try {
           await originalFetch('/api/auth/logout', { method: 'POST' })
           await refreshSession()
-          await navigateTo(LINKS.LOGIN)
-          showError('Twoja sesja wygasła. Zaloguj się ponownie.')
+          await leaveToLogin('expired')
         } finally {
           loggingOut = false
         }

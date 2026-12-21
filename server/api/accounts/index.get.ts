@@ -1,6 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const { user } = getEventContext(event)
-  const data = await listAccounts(user.id)
+  const data = await listAccounts(userScope(event))
 
   return {
     success: true,

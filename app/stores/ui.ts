@@ -1,5 +1,5 @@
 export const useUiStore = defineStore('ui', () => {
-  const hideAmounts = useLocalStorage('hide-amounts', false)
+  const hideAmounts = usePreferencesStore().usePreference('hideAmounts', false)
 
   const toggleHideAmounts = () => {
     hideAmounts.value = !hideAmounts.value

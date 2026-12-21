@@ -22,7 +22,7 @@ export const formatCurrency = (
   }
 ) => {
   const {
-    currency = 'PLN',
+    currency = DEFAULT_CURRENCY,
     fractionDigits,
     includeZero,
     signed,
@@ -77,31 +77,16 @@ export const formatPercent = (value: number, fractionDigits = 1) =>
     maximumFractionDigits: fractionDigits,
   })
 
-export const formatQuantity = (value?: number | string | null) => {
-  if (value == null) return '--'
+export const formatWholePercent = (value: number | null | undefined) =>
+  value == null ? '—' : `${Math.round(value) || 0}%`
 
-  const num = typeof value === 'string' ? parseFloat(value) : value
-  if (isNaN(num)) return '--'
-
-  return new Intl.NumberFormat('pl-PL', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 6,
-  }).format(num)
-}
-
-export const formatDate = (
-  date?: string | Date | null,
-  options?: { withTime?: boolean }
-) => {
-  const { withTime } = options || {}
-
+export const formatDate = (date?: string | Date | null) => {
   if (!date) return '--'
 
   return new Date(date).toLocaleString('pl-PL', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    ...(withTime && { hour: '2-digit', minute: '2-digit' }),
   })
 }
 
@@ -134,3 +119,17 @@ export const trendClass = (
     : value! > 0
       ? gain
       : loss
+
+export const formatMonth = (key: string, { short = false } = {}) => {
+  const [y, m] = key.split('-').map(Number)
+  const d = new Date(y!, m! - 1, 1)
+  if (short)
+    return `${d.toLocaleDateString('pl-PL', { month: 'short' })} ${String(y).slice(2)}`
+  const text = d.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export const netClass = (
+  value: number | null | undefined,
+  fractionDigits = 2
+) => trendClass(value, fractionDigits, ['text-mm-net-pos', 'text-mm-net-neg'])

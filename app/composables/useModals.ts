@@ -1,17 +1,20 @@
 import {
   LazyDashboardCategoryStatsModal,
   LazyDashboardDebtorsModal,
-  LazyInvestmentsDepositSimulatorModal,
-  LazyInvestmentsPortfolioPieChartModal,
-  LazyInvestmentsPortfolioTrendChartModal,
+  LazyPortfoliosDepositSimulatorModal,
   LazyModalFormAccount,
+  LazyModalFormAccountDelete,
+  LazyModalFormAccountReconcile,
+  LazyModalFormAssetDelete,
   LazyModalFormAsset,
   LazyModalFormAssetValue,
   LazyModalFormBank,
   LazyModalFormCategory,
+  LazyModalFormCategoryDelete,
   LazyModalFormInvestmentBuy,
   LazyModalFormPortfolio,
-  LazyModalFormPortfolioAsset,
+  LazyModalFormPortfolioItem,
+  LazyModalFormPortfolioSection,
   LazyModalFormTransaction,
   LazyUiConfirmModal,
 } from '#components'
@@ -21,9 +24,17 @@ type Overlay = ReturnType<typeof useOverlay>
 const factories = {
   account: (o: Overlay) =>
     o.create(LazyModalFormAccount, { destroyOnClose: true }),
+  accountDelete: (o: Overlay) =>
+    o.create(LazyModalFormAccountDelete, { destroyOnClose: true }),
+  accountReconcile: (o: Overlay) =>
+    o.create(LazyModalFormAccountReconcile, { destroyOnClose: true }),
+  assetDelete: (o: Overlay) =>
+    o.create(LazyModalFormAssetDelete, { destroyOnClose: true }),
   bank: (o: Overlay) => o.create(LazyModalFormBank, { destroyOnClose: true }),
   category: (o: Overlay) =>
     o.create(LazyModalFormCategory, { destroyOnClose: true }),
+  categoryDelete: (o: Overlay) =>
+    o.create(LazyModalFormCategoryDelete, { destroyOnClose: true }),
   transaction: (o: Overlay) =>
     o.create(LazyModalFormTransaction, { destroyOnClose: true }),
   asset: (o: Overlay) => o.create(LazyModalFormAsset, { destroyOnClose: true }),
@@ -33,14 +44,12 @@ const factories = {
     o.create(LazyModalFormInvestmentBuy, { destroyOnClose: true }),
   portfolio: (o: Overlay) =>
     o.create(LazyModalFormPortfolio, { destroyOnClose: true }),
-  portfolioAsset: (o: Overlay) =>
-    o.create(LazyModalFormPortfolioAsset, { destroyOnClose: true }),
-  portfolioPie: (o: Overlay) =>
-    o.create(LazyInvestmentsPortfolioPieChartModal, { destroyOnClose: true }),
-  portfolioTrend: (o: Overlay) =>
-    o.create(LazyInvestmentsPortfolioTrendChartModal, { destroyOnClose: true }),
+  portfolioSection: (o: Overlay) =>
+    o.create(LazyModalFormPortfolioSection, { destroyOnClose: true }),
+  portfolioItem: (o: Overlay) =>
+    o.create(LazyModalFormPortfolioItem, { destroyOnClose: true }),
   depositSimulator: (o: Overlay) =>
-    o.create(LazyInvestmentsDepositSimulatorModal, { destroyOnClose: true }),
+    o.create(LazyPortfoliosDepositSimulatorModal, { destroyOnClose: true }),
   confirm: (o: Overlay) =>
     o.create(LazyUiConfirmModal, { destroyOnClose: true }),
   debtors: (o: Overlay) =>
@@ -61,8 +70,16 @@ export const useModals = () => {
 
   return {
     openAccount: (props: PropsOf<'account'>) => get('account').open(props),
+    openAccountDelete: (props: PropsOf<'accountDelete'>) =>
+      get('accountDelete').open(props),
+    openAccountReconcile: (props: PropsOf<'accountReconcile'>) =>
+      get('accountReconcile').open(props),
+    openAssetDelete: (props: PropsOf<'assetDelete'>) =>
+      get('assetDelete').open(props),
     openBank: (props: PropsOf<'bank'>) => get('bank').open(props),
     openCategory: (props: PropsOf<'category'>) => get('category').open(props),
+    openCategoryDelete: (props: PropsOf<'categoryDelete'>) =>
+      get('categoryDelete').open(props),
     openTransaction: (props: PropsOf<'transaction'> = { row: null }) =>
       get('transaction').open(props),
     openAsset: (props: PropsOf<'asset'>) => get('asset').open(props),
@@ -72,18 +89,54 @@ export const useModals = () => {
       get('investmentBuy').open(props),
     openPortfolio: (props: PropsOf<'portfolio'>) =>
       get('portfolio').open(props),
-    openPortfolioAsset: (props: PropsOf<'portfolioAsset'>) =>
-      get('portfolioAsset').open(props),
-    openPortfolioPie: (props: PropsOf<'portfolioPie'>) =>
-      get('portfolioPie').open(props),
-    openPortfolioTrend: (props: PropsOf<'portfolioTrend'>) =>
-      get('portfolioTrend').open(props),
+    openPortfolioSection: (props: PropsOf<'portfolioSection'>) =>
+      get('portfolioSection').open(props),
+    openPortfolioItem: (props: PropsOf<'portfolioItem'>) =>
+      get('portfolioItem').open(props),
     openDepositSimulator: (props: PropsOf<'depositSimulator'>) =>
       get('depositSimulator').open(props),
     confirm: (props: PropsOf<'confirm'>) => get('confirm').open(props),
     openDebtors: (props: PropsOf<'debtors'>) => get('debtors').open(props),
     openCategoryStats: (props: PropsOf<'categoryStats'>) =>
       get('categoryStats').open(props),
+
+    // an opening changes in its account's form, a reconcile by reconciling again
+    editTransaction: async (row: Transaction) => {
+      if (row.type === TRANSACTION_TYPES.ADJUSTMENT) {
+        const accountsStore = useAccountsStore()
+        await accountsStore.fetchAccounts()
+        const account = accountsStore.accounts.find(
+          (a) => a.id === row.account?.id
+        )
+        if (!account) return false
+        return row.isOpening
+          ? get('account').open({ row: account })
+          : get('accountReconcile').open({ account, row })
+      }
+      return row.type === TRANSACTION_TYPES.INVESTMENT_BUY ||
+        row.type === TRANSACTION_TYPES.INVESTMENT_SELL
+        ? get('investmentBuy').open({ preselectedAssetId: row.asset?.id, row })
+        : get('transaction').open({ row })
+    },
+
+    confirmDelete: (opts: {
+      title: string
+      description: string
+      success: string
+      error: string
+      url: string
+      then: () => unknown
+    }) =>
+      get('confirm').open({
+        title: opts.title,
+        description: opts.description,
+        successMessage: opts.success,
+        errorMessage: opts.error,
+        onConfirm: async () => {
+          await $fetch(opts.url, { method: 'DELETE' })
+          await opts.then()
+        },
+      }),
 
     addTransaction: async () => {
       if (await get('transaction').open({ row: null })) await refreshNuxtData()
