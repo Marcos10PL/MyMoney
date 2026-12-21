@@ -203,6 +203,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
         :groups="groups"
         :loading="waiting"
         placeholder="Szukaj transakcji, kont, aktywów, stron..."
+        :input="{ maxlength: VALIDATION.SEARCH_MAX_LENGTH }"
         class="h-96"
         :close="true"
         @update:open="open = $event"

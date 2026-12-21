@@ -6,9 +6,11 @@ import {
   desc,
   eq,
   getTableColumns,
+  gt,
   gte,
   inArray,
   lte,
+  ne,
   or,
   sql,
   sum,
@@ -121,7 +123,7 @@ export const listTransactions = async (
     db
       .select()
       .from(transactions)
-      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .leftJoin(accounts, eq(transactions.accountId, accounts.id))
       .leftJoin(banks, eq(accounts.bankId, banks.id))
       .leftJoin(categories, eq(transactions.categoryId, categories.id))
       .leftJoin(toAccounts, eq(transactions.toAccountId, toAccounts.id))
@@ -273,6 +275,31 @@ const transactionFields = (body: TransactionBody) => ({
   assetId: body.assetId,
 })
 
+// the opening already holds this one: back to its day, by its amount
+const shiftOpening = async (
+  user: UserScope,
+  created: { id: string; accountId: string | null; date: Date },
+  executor: Executor
+) => {
+  if (!created.accountId) return
+  const [{ delta } = { delta: '0' }] = await executor
+    .select({ delta: sql<string>`${balanceDeltaSql}` })
+    .from(transactions)
+    .where(user.one(transactions, created.id))
+  await executor
+    .update(transactions)
+    .set({
+      date: created.date,
+      amount: sql`${transactions.amount} - ${delta}`,
+    })
+    .where(
+      and(
+        openingOf(user, created.accountId),
+        gt(transactions.date, created.date)
+      )
+    )
+}
+
 export const createTransaction = async (
   user: UserScope,
   body: TransactionBody
@@ -286,6 +313,7 @@ export const createTransaction = async (
       dbTx
     )
     await requireCategoryKind(user, body, dbTx)
+    await requireBelowLimit(user, 'transactions', { executor: dbTx })
 
     if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
       await requireLoan(user, body.transactionId, dbTx)
@@ -293,7 +321,14 @@ export const createTransaction = async (
     const [created] = await dbTx
       .insert(transactions)
       .values({ userId: user.userId, ...transactionFields(body) })
-      .returning({ id: transactions.id })
+      .returning({
+        id: transactions.id,
+        accountId: transactions.accountId,
+        date: transactions.date,
+      })
+
+    if (body.shiftOpening && body.type !== TRANSACTION_TYPES.TRANSFER)
+      await shiftOpening(user, created!, dbTx)
 
     if (body.type === TRANSACTION_TYPES.TRANSFER && body.toAccountId) {
       await dbTx
@@ -302,7 +337,13 @@ export const createTransaction = async (
     }
 
     if (body.marketValue != null && body.assetId) {
-      await upsertAssetSnapshot(body.assetId, body.marketValue, body.date, dbTx)
+      await upsertAssetSnapshot(
+        user,
+        body.assetId,
+        body.marketValue,
+        body.date,
+        dbTx
+      )
       // the value is the latest valuation: a backdated buy keeps a newer one
       await syncAssetValue(body.assetId, dbTx)
     }
@@ -321,7 +362,13 @@ export const updateTransaction = async (
         toAccountId: transactions.toAccountId,
       })
       .from(transactions)
-      .where(user.one(transactions, id))
+      // an adjustment changes through its account
+      .where(
+        and(
+          user.one(transactions, id),
+          ne(transactions.type, TRANSACTION_TYPES.ADJUSTMENT)
+        )
+      )
       .limit(1)
 
     if (!existing) throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)

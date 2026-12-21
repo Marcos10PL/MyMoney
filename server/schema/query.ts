@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { idField } from '#shared/schemas/fields'
+import { dayField, idField } from '#shared/schemas/fields'
+import { VALIDATION } from '#shared/utils/const'
 
 export const idParamSchema = z.object({
   id: idField,
@@ -20,13 +21,18 @@ export const assetSnapshotParamSchema = z.object({
   snapshotId: idField,
 })
 
-// ?moveTo=<id>: a deleted category's transactions go there first (same type)
 export const categoryDeleteQuerySchema = z.object({
   moveTo: idField.optional(),
+  withTransactions: z.stringbool().default(false),
 })
 
 export const accountDeleteQuerySchema = z.object({
   withTransfers: z.stringbool().default(false),
+})
+
+export const balanceOnQuerySchema = z.object({
+  date: dayField,
+  exclude: idField.optional(),
 })
 
 export const assetDeleteQuerySchema = z.object({
@@ -39,11 +45,11 @@ const paginationQuerySchema = z.object({
 })
 
 export const globalSearchQuerySchema = z.object({
-  q: z.string().trim().min(2).max(100),
+  q: z.string().trim().min(2).max(VALIDATION.SEARCH_MAX_LENGTH),
 })
 
 export const searchQuerySchema = z.object({
-  search: z.string().trim().optional(),
+  search: z.string().trim().max(VALIDATION.SEARCH_MAX_LENGTH).optional(),
 })
 
 const sortQuerySchema = <T extends string>(keys: [T, ...T[]]) =>

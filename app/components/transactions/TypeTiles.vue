@@ -22,11 +22,15 @@ const items = computed(() =>
   }))
 )
 
-const tileClass = (index: number) => [
-  index === 2 && 'col-span-2',
-  index < 3 ? 'sm:col-span-2' : 'sm:col-span-3',
-  wide && (index < 3 ? 'lg:col-span-4' : 'lg:col-span-3'),
-]
+// an even count fills rows of two (and four when wide); an odd one opens with three
+const tileClass = (index: number) =>
+  types.length % 2 === 0
+    ? ['sm:col-span-3', wide && 'lg:col-span-3']
+    : [
+        index === 2 && 'col-span-2',
+        index < 3 ? 'sm:col-span-2' : 'sm:col-span-3',
+        wide && (index < 3 ? 'lg:col-span-4' : 'lg:col-span-3'),
+      ]
 </script>
 
 <template>

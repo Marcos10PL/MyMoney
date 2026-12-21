@@ -7,7 +7,7 @@ const { account, showBank = false } = defineProps<{
   // grouped by type: the institution instead
   showBank?: boolean
 }>()
-const emit = defineEmits<{ edit: []; delete: [] }>()
+const emit = defineEmits<{ edit: []; reconcile: []; delete: [] }>()
 
 const ending = computed(() => {
   if (!account.endDate) return null
@@ -62,6 +62,11 @@ const ending = computed(() => {
           icon="i-lucide-list"
           label="Transakcje"
           :to="transactionsLink"
+        />
+        <UiActionButton
+          icon="i-lucide-scale"
+          label="Wyrównaj saldo"
+          @click="emit('reconcile')"
         />
         <UiActionButton action="delete" @click="emit('delete')" />
       </UiCardActions>

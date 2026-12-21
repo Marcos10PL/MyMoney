@@ -115,7 +115,7 @@ const addMenu = [
 
 const deletePurchase = (row: AssetPurchase) =>
   confirmDelete({
-    title: `Usuń transakcję '${row.name}'.`,
+    title: `Usunąć transakcję „${row.name}”?`,
     description: 'Zmieni się wkład i zwrot. Tej operacji nie można cofnąć.',
     success: 'Transakcja została usunięta',
     error: 'Nie udało się usunąć transakcji',
@@ -124,7 +124,7 @@ const deletePurchase = (row: AssetPurchase) =>
   })
 const deleteSnapshot = (row: AssetSnapshot) =>
   confirmDelete({
-    title: `Usuń wycenę z ${formatDate(row.date)}.`,
+    title: `Usunąć wycenę z ${formatDate(row.date)}?`,
     description: 'Tej operacji nie można cofnąć.',
     success: 'Wycena została usunięta',
     error: 'Nie udało się usunąć wyceny',
@@ -204,7 +204,7 @@ const deleteAsset = async () => {
     </SubHeader>
 
     <UiEmptyState v-if="!loading && !asset">
-      Nie ma takiego aktywa.
+      Nie znaleziono aktywa
     </UiEmptyState>
 
     <div v-else class="space-y-6">
@@ -236,7 +236,7 @@ const deleteAsset = async () => {
               :loading="!portfoliosData"
               :items="inPortfolios.slice(0, PORTFOLIOS_SHOWN)"
             />
-            <UiEmptyState v-else>Nie ma go w żadnym portfelu</UiEmptyState>
+            <UiEmptyState v-else>Brak tego aktywa w portfelach</UiEmptyState>
           </div>
         </UiPanel>
       </div>

@@ -19,3 +19,12 @@ export const authenticate = async (
 
   return { id: user.id, login: user.login, role: user.role }
 }
+
+export const isActiveUser = async (id: string) => {
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, id), isNull(users.deletedAt)))
+    .limit(1)
+  return !!user
+}

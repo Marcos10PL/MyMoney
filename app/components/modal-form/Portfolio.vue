@@ -45,6 +45,7 @@ const { loading, changed, onSubmit, formId } = useModalForm<PortfolioBody>(
       >
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
           placeholder="np. Poduszka finansowa"
@@ -52,8 +53,9 @@ const { loading, changed, onSubmit, formId } = useModalForm<PortfolioBody>(
         />
         <UiInput
           v-model="state.description"
+          :max-length="VALIDATION.DESCRIPTION_MAX_LENGTH"
           name="description"
-          label="Opis (opcjonalnie)"
+          label="Opis"
           placeholder="Krótki opis celu portfela..."
           :required="false"
         />

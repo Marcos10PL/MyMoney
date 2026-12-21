@@ -20,7 +20,10 @@ const state = reactive<Partial<State>>({
   toAccountId: row?.toAccount?.id ?? undefined,
   counterparty: row?.counterparty ?? '',
 
-  type: row?.type ?? TRANSACTION_TYPES.EXPENSE,
+  // an adjustment never opens here (it changes through its account)
+  type:
+    (row?.type === TRANSACTION_TYPES.ADJUSTMENT ? undefined : row?.type) ??
+    TRANSACTION_TYPES.EXPENSE,
   amount: row?.amount ? Number(row.amount) : undefined,
   description: row?.description ?? '',
   date: row?.date ?? todayIso(),
@@ -48,13 +51,35 @@ const showDescription = ref(!!state.description)
 categoriesStore.fetchCategories()
 accountsStore.fetchAccounts()
 
+// a new transaction before the opening: the opening balance already holds it
+const beforeOpening = computed(() => {
+  const opening = accountsStore.accounts.find(
+    (a) => a.id === state.accountId
+  )?.opening
+  if (row || state.type === TRANSACTION_TYPES.TRANSFER) return
+  if (!opening || !state.date || state.date >= opening.date) return
+  const amount = state.amount ?? 0
+  const delta =
+    state.type && TRANSACTION_TYPE_VISUALS[state.type].sign === '+'
+      ? amount
+      : -amount
+  return { date: opening.date, shifted: roundTo(opening.amount - delta) }
+})
+const shiftOpening = ref(false)
+
 const { loading, changed, onSubmit, formId } = useModalForm<TransactionBody>(
   state,
   {
     save: (body) =>
       row
         ? $fetch(`/api/transactions/${row.id}`, { method: 'PUT', body })
-        : $fetch('/api/transactions', { method: 'POST', body }),
+        : $fetch('/api/transactions', {
+            method: 'POST',
+            body: {
+              ...body,
+              shiftOpening: !!beforeOpening.value && shiftOpening.value,
+            },
+          }),
     success: row
       ? 'Transakcja została zaktualizowana'
       : 'Transakcja została dodana',
@@ -108,12 +133,21 @@ const categoryType = computed(() =>
 
 const categoryGroups = computed(() => [
   {
-    items: categoriesStore.categories
-      .filter((c) => c.type === categoryType.value)
-      .sort((x, y) => y.usageCount - x.usageCount)
-      .map((c) => ({ value: c.id, label: c.name })),
+    items: categoryOptions(categoriesStore.categories, categoryType.value),
   },
 ])
+
+const { openAccount, openCategory } = useModals()
+const addAccount = async () => {
+  const id = await pickAdded(accountGroups, () => openAccount({ row: null }))
+  if (id) state.accountId = id
+}
+const addCategory = async () => {
+  const id = await pickAdded(categoryGroups, () =>
+    openCategory({ row: null, type: categoryType.value })
+  )
+  if (id) state.categoryId = id
+}
 
 watch(categoryType, (kind) => {
   if (!state.categoryId) return
@@ -165,9 +199,10 @@ const amountClass = computed(() =>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <UiInput
             v-model="state.name"
+            :max-length="VALIDATION.TRANSACTION_NAME_MAX_LENGTH"
             name="name"
             label="Nazwa"
-            placeholder="Nazwa transakcji"
+            placeholder="np. Zakupy spożywcze"
             :disabled="isIncomingTransfer"
           />
 
@@ -181,47 +216,51 @@ const amountClass = computed(() =>
           />
         </div>
 
-        <!-- the filters' box: bare chips would blend into the modal -->
-        <UFormField
+        <UiPickerField
+          v-model="state.accountId"
           name="accountId"
           :label="
             state.type === TRANSACTION_TYPES.TRANSFER ? 'Z konta' : 'Konto'
           "
-          required
-        >
-          <UiChipPicker
-            v-model="state.accountId"
-            collapsible
-            class="rounded-xl border border-default bg-elevated/30 p-3"
-            :groups="accountGroups"
-            :loading="accountsStore.loading"
-            :disabled="isIncomingTransfer"
-            search-placeholder="Szukaj konta lub banku..."
-            empty-text="Brak kont"
-            list-class="max-h-44"
-          />
-        </UFormField>
+          add-label="Dodaj konto"
+          empty-label="Dodaj pierwsze konto"
+          :groups="accountGroups"
+          :loading="accountsStore.loading"
+          :disabled="isIncomingTransfer"
+          search-placeholder="Szukaj konta lub instytucji..."
+          @add="addAccount"
+        />
 
-        <UFormField
+        <template v-if="beforeOpening">
+          <UiWarning>
+            Data jest wcześniejsza niż saldo początkowe konta ({{
+              formatDate(beforeOpening.date)
+            }})
+          </UiWarning>
+          <UCheckbox
+            v-model="shiftOpening"
+            label="Przesuń saldo początkowe na dzień transakcji"
+          >
+            <template #description>
+              Saldo z {{ formatDate(beforeOpening.date) }} pozostanie bez zmian,
+              saldo początkowe wyniesie
+              <UiAmount :value="beforeOpening.shifted" />
+            </template>
+          </UCheckbox>
+        </template>
+
+        <UiPickerField
           v-if="
             state.type === TRANSACTION_TYPES.TRANSFER && !isIncomingTransfer
           "
+          v-model="state.toAccountId"
           name="toAccountId"
           label="Na konto"
-          required
-        >
-          <UiChipPicker
-            v-model="state.toAccountId"
-            collapsible
-            class="rounded-xl border border-default bg-elevated/30 p-3"
-            :groups="toAccountGroups"
-            :loading="accountsStore.loading"
-            :disabled="isIncomingTransfer"
-            search-placeholder="Szukaj konta lub banku..."
-            empty-text="Brak kont"
-            list-class="max-h-44"
-          />
-        </UFormField>
+          :groups="toAccountGroups"
+          :loading="accountsStore.loading"
+          search-placeholder="Szukaj konta lub instytucji..."
+          empty-text="Brak kont"
+        />
 
         <UFormField
           v-if="state.type === TRANSACTION_TYPES.LOAN_RETURNED"
@@ -246,37 +285,34 @@ const amountClass = computed(() =>
             state.type === TRANSACTION_TYPES.LOAN_GIVEN
           "
           v-model="state.counterparty"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="counterparty"
           label="Kontrahent"
-          placeholder="Nazwa kontrahenta"
+          placeholder="np. Jan Kowalski"
           :required="true"
           :disabled="state.type === TRANSACTION_TYPES.LOAN_RETURNED"
         />
 
-        <UFormField
+        <UiPickerField
           v-if="categoryType"
+          v-model="state.categoryId"
           name="categoryId"
           label="Kategoria"
-          required
-        >
-          <UiChipPicker
-            v-model="state.categoryId"
-            collapsible
-            class="rounded-xl border border-default bg-elevated/30 p-3"
-            :groups="categoryGroups"
-            :loading="categoriesStore.loading"
-            search-placeholder="Szukaj kategorii..."
-            empty-text="Brak kategorii"
-            list-class="max-h-44"
-          />
-        </UFormField>
+          add-label="Dodaj kategorię"
+          empty-label="Dodaj pierwszą kategorię"
+          :groups="categoryGroups"
+          :loading="categoriesStore.loading"
+          search-placeholder="Szukaj kategorii..."
+          @add="addCategory"
+        />
 
         <UiTextarea
           v-if="showDescription"
           v-model="state.description"
+          :max-length="VALIDATION.DESCRIPTION_MAX_LENGTH"
           name="description"
           label="Opis"
-          placeholder="Opis transakcji"
+          placeholder="Krótki opis..."
           :required="false"
           :rows="2"
           :disabled="isIncomingTransfer"

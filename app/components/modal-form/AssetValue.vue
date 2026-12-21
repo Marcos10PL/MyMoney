@@ -26,10 +26,10 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetSnapshotBody>(
             method: 'POST',
             body,
           }),
-    success: row ? 'Pomiar został zaktualizowany' : 'Pomiar został zapisany',
+    success: row ? 'Wycena została zaktualizowana' : 'Wycena została dodana',
     error: row
-      ? 'Nie udało się zaktualizować pomiaru'
-      : 'Nie udało się zapisać pomiaru',
+      ? 'Nie udało się zaktualizować wyceny'
+      : 'Nie udało się dodać wyceny',
     close: () => emit('close', true),
   }
 )
@@ -38,7 +38,8 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetSnapshotBody>(
 <template>
   <UModal
     v-model:open="open"
-    :title="row ? 'Edytuj pomiar' : 'Nowy pomiar wartości rynkowej'"
+    :title="row ? 'Edytuj wycenę' : 'Nowa wycena'"
+    description="Łączna wartość posiadanego aktywa"
   >
     <template #body>
       <UForm
@@ -51,7 +52,7 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetSnapshotBody>(
         <UiInputNumber
           v-model="state.value"
           name="value"
-          label="Wartość rynkowa (PLN)"
+          label="Wartość rynkowa"
           :min="0"
           :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
           :step="100"
@@ -62,7 +63,7 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetSnapshotBody>(
           }"
           required
         />
-        <UiDateField v-model="state.date" name="date" label="Data pomiaru" />
+        <UiDateField v-model="state.date" name="date" label="Data wyceny" />
       </UForm>
     </template>
     <template #footer>

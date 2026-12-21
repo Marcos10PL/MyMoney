@@ -38,6 +38,12 @@ const kindTiles = [
   { value: HOLDING_KINDS.ASSET, label: 'Aktywo', icon: 'i-lucide-chart-line' },
   { value: HOLDING_KINDS.ACCOUNT, label: 'Konto', icon: 'i-lucide-wallet' },
 ]
+// off: the gain is shared in proportion to value
+const ownGain = ref(state.gainWeight !== null)
+watch(ownGain, (on) => {
+  if (!on) state.gainWeight = null
+})
+
 watch(
   () => state.kind,
   () => {
@@ -45,7 +51,7 @@ watch(
     state.holdingId = ''
     state.share = 'whole'
     state.allocatedAmount = null
-    state.gainWeight = null
+    ownGain.value = false
   }
 )
 
@@ -191,8 +197,10 @@ const { loading, changed, onSubmit, formId } = useModalForm<PortfolioItemForm>(
             },
           })
     },
-    success: row ? 'Pozycja została zapisana' : 'Dodano do portfela',
-    error: 'Nie udało się zapisać',
+    success: row ? 'Pozycja została zaktualizowana' : 'Pozycja została dodana',
+    error: row
+      ? 'Nie udało się zaktualizować pozycji'
+      : 'Nie udało się dodać pozycji',
     close: () => emit('close', true),
   }
 )
@@ -222,34 +230,27 @@ const submit = (event: { data: PortfolioItemForm }) =>
               class="grid-cols-2"
             />
           </UFormField>
-          <UFormField
+          <UiPickerField
+            v-model="state.holdingId"
             name="holdingId"
             :label="state.kind === HOLDING_KINDS.ASSET ? 'Aktywo' : 'Konto'"
-            required
-          >
-            <UiChipPicker
-              v-model="state.holdingId"
-              collapsible
-              class="rounded-xl border border-default bg-elevated/30 p-3"
-              :groups="holdingGroups"
-              :loading="
-                state.kind === HOLDING_KINDS.ASSET
-                  ? assetsStore.loading
-                  : accountsStore.loading
-              "
-              :search-placeholder="
-                state.kind === HOLDING_KINDS.ASSET
-                  ? 'Szukaj aktywa...'
-                  : 'Szukaj konta lub banku...'
-              "
-              :empty-text="
-                state.kind === HOLDING_KINDS.ASSET
-                  ? 'Brak wolnych aktywów'
-                  : 'Brak wolnych kont'
-              "
-              list-class="max-h-44"
-            />
-          </UFormField>
+            :groups="holdingGroups"
+            :loading="
+              state.kind === HOLDING_KINDS.ASSET
+                ? assetsStore.loading
+                : accountsStore.loading
+            "
+            :search-placeholder="
+              state.kind === HOLDING_KINDS.ASSET
+                ? 'Szukaj aktywa...'
+                : 'Szukaj konta lub instytucji...'
+            "
+            :empty-text="
+              state.kind === HOLDING_KINDS.ASSET
+                ? 'Brak wolnych aktywów'
+                : 'Brak wolnych kont'
+            "
+          />
         </template>
 
         <template v-if="holding">
@@ -265,14 +266,11 @@ const submit = (event: { data: PortfolioItemForm }) =>
             />
           </UFormField>
 
-          <p
-            v-if="state.share === 'whole' && elsewhere.wholeIn"
-            class="text-sm text-warning -mt-2"
-          >
+          <UiWarning v-if="state.share === 'whole' && elsewhere.wholeIn">
             Portfel „{{ elsewhere.wholeIn.name }}” obejmuje całą nieprzydzieloną
             część. Tu możliwy jest tylko przydział konkretnej kwoty, pomniejszy
             ona część portfela „{{ elsewhere.wholeIn.name }}”.
-          </p>
+          </UiWarning>
           <p
             v-else-if="state.share === 'whole' && elsewhere.value > 0"
             class="text-sm text-muted -mt-2"
@@ -326,8 +324,17 @@ const submit = (event: { data: PortfolioItemForm }) =>
             :min="0"
             :max="100"
             :format-options="{ maximumFractionDigits: 2 }"
-            placeholder="puste = proporcjonalnie do wartości"
-          />
+            :disabled="!ownGain"
+            :placeholder="ownGain ? undefined : 'Proporcjonalnie do wartości'"
+          >
+            <template #hint>
+              <USwitch
+                v-model="ownGain"
+                size="sm"
+                aria-label="Własny udział w zysku"
+              />
+            </template>
+          </UiInputNumber>
           <p
             v-if="state.kind === HOLDING_KINDS.ASSET && gainLeft < 100"
             class="text-sm -mt-2"
@@ -367,7 +374,7 @@ const submit = (event: { data: PortfolioItemForm }) =>
           <UiInputNumber
             v-model="state.maxDeviation"
             name="maxDeviation"
-            label="Max. odchylenie (pp)"
+            label="Maks. odchylenie (p.p.)"
             :required="false"
             :min="0"
             :max="100"

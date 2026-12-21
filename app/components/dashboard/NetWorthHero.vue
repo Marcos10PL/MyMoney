@@ -234,6 +234,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             v-if="loading"
             class="text-2xl font-bold mt-1"
             width="w-40"
+            inset
           />
           <p v-else class="text-2xl font-bold text-highlighted mt-1">
             <UiAmount :value="item.value" :options="{ includeZero: true }" />

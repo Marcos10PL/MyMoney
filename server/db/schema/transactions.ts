@@ -1,11 +1,14 @@
+import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
+  boolean,
   index,
   numeric,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 import { users } from './users'
@@ -21,6 +24,7 @@ export const transactionTypeEnum = pgEnum('transaction_type', [
   'loan_returned',
   'investment_buy',
   'investment_sell',
+  'adjustment',
 ])
 
 export const transactions = pgTable(
@@ -33,9 +37,10 @@ export const transactions = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
+    // null: a trade from outside the app, no balance moves
+    accountId: uuid('account_id').references(() => accounts.id, {
+      onDelete: 'cascade',
+    }),
     categoryId: uuid('category_id').references(() => categories.id, {
       onDelete: 'set null',
     }),
@@ -58,7 +63,10 @@ export const transactions = pgTable(
     }),
 
     type: transactionTypeEnum('type').notNull(),
+    // positive; signed only for an adjustment
     amount: numeric('amount', { precision: 12, scale: 2 }).notNull(),
+    // the adjustment that sets an account's starting balance
+    isOpening: boolean('is_opening').notNull().default(false),
     description: text('description'),
 
     date: timestamp('date', { withTimezone: true }).notNull(),
@@ -78,5 +86,12 @@ export const transactions = pgTable(
     index('transactions_date_idx').on(t.date),
     index('transactions_type_idx').on(t.type),
     index('transactions_asset_id_idx').on(t.assetId),
+    uniqueIndex('transactions_opening_idx')
+      .on(t.accountId)
+      .where(sql`${t.isOpening}`),
+    // one reconcile per account and day: a new one replaces it
+    uniqueIndex('transactions_reconcile_day_idx')
+      .on(t.accountId, t.date)
+      .where(sql`${t.type} = 'adjustment' and not ${t.isOpening}`),
   ]
 )

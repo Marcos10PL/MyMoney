@@ -1,4 +1,4 @@
-import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from '~~/server/db/conn'
 import { accounts, assets, banks, transactions } from '~~/server/db/schema'
 import type { AssetBody } from '#shared/schemas'
@@ -70,6 +70,7 @@ const assetFields = (body: AssetBody) => ({
 })
 
 export const createAsset = async (user: UserScope, body: AssetBody) => {
+  await requireBelowLimit(user, 'assets')
   await db.insert(assets).values({ userId: user.userId, ...assetFields(body) })
 }
 
@@ -86,7 +87,8 @@ export const updateAsset = async (
   if (!updated) throw apiError(404, ERROR_CODES.ASSET_NOT_FOUND)
 }
 
-// its trades stay without an asset (balances kept) unless withTrades
+// its trades stay without an asset (balances kept) unless withTrades;
+// a trade from outside the app moved no balance, so it always goes
 export const deleteAsset = async (
   user: UserScope,
   id: string,
@@ -94,7 +96,13 @@ export const deleteAsset = async (
 ) => {
   await db.transaction(async (tx) => {
     await requireAsset(user, id, tx)
-    if (withTrades) await tx.delete(transactions).where(tradesOf(user, id))
+    await tx
+      .delete(transactions)
+      .where(
+        withTrades
+          ? tradesOf(user, id)
+          : and(tradesOf(user, id), isNull(transactions.accountId))
+      )
     await tx.delete(assets).where(user.one(assets, id))
     await dropEmptyLooseSections(user, tx)
   })
@@ -108,7 +116,7 @@ export const assetPurchases = async (
   const rows = await db
     .select({ tx: transactions, account: accounts, bankName: banks.name })
     .from(transactions)
-    .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+    .leftJoin(accounts, eq(transactions.accountId, accounts.id))
     .leftJoin(banks, eq(accounts.bankId, banks.id))
     .where(tradesOf(user, id))
     .orderBy(desc(transactions.date))
@@ -120,6 +128,6 @@ export const assetPurchases = async (
     amount: tx.amount,
     date: utcDay(tx.date),
     description: tx.description,
-    account: { id: account.id, name: account.name, bankName },
+    account: account && { id: account.id, name: account.name, bankName },
   }))
 }

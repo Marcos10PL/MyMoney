@@ -1,15 +1,13 @@
 <script setup lang="ts">
-defineProps<{ label: string; hint?: string }>()
+defineProps<{ label: string }>()
 </script>
 
 <template>
   <button
     type="button"
-    class="flex items-center justify-center rounded-xl border border-dashed border-accented text-sm text-muted hover:text-mm-violet-light hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
-    :class="hint ? 'flex-col gap-1.5' : 'gap-2'"
+    class="flex flex-col items-center justify-center gap-1.5 px-4 py-5 rounded-xl border border-dashed border-accented text-sm text-muted hover:text-mm-violet-light hover:border-primary/50 hover:bg-primary/5 transition-colors cursor-pointer"
   >
-    <UIcon name="i-lucide-plus" :class="hint ? 'size-5' : 'size-4'" />
-    <span :class="{ 'font-medium': hint }">{{ label }}</span>
-    <span v-if="hint" class="text-caption text-dimmed">{{ hint }}</span>
+    <UIcon name="i-lucide-plus" class="size-5" />
+    <span class="font-medium">{{ label }}</span>
   </button>
 </template>

@@ -130,7 +130,11 @@ const onDelete = (r: Row) => {
       :skeleton="loading"
       :skeleton-cells="SKELETON_CELLS"
       :get-row-id="(r: Row) => r.id"
-      :ui="{ base: 'table-fixed w-full min-w-160', td: 'py-2.5' }"
+      :ui="{
+        ...PANEL_TABLE_UI,
+        base: 'table-fixed w-full min-w-160',
+        td: 'py-2.5',
+      }"
       :empty="
         filter === 'valuations'
           ? 'Brak wycen'

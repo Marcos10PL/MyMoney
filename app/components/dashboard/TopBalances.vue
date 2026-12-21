@@ -74,6 +74,11 @@ const subtitle = (a: AccountStats) =>
         />
       </li>
     </ul>
-    <UiEmptyState v-else>Brak aktywnych kont</UiEmptyState>
+    <UiAddTile
+      v-else
+      :label="accounts.length ? 'Dodaj konto' : 'Dodaj pierwsze konto'"
+      class="flex-1 min-h-28"
+      @click="addAccount"
+    />
   </UiPanel>
 </template>

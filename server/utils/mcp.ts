@@ -75,7 +75,7 @@ export const registerMcpTools = (server: McpServer, userId: string) => {
     'list_transactions',
     {
       description:
-        'List transactions with optional filters. Also returns income/expense sums for the filtered range - use dateFrom/dateTo for a monthly summary.',
+        "List transactions with optional filters. Also returns income/expense sums for the filtered range - use dateFrom/dateTo for a monthly summary. Type adjustment is a balance correction with a signed amount (isOpening: the account's starting balance); it is not income or expense. account null: an investment trade from outside the app.",
       inputSchema: listTransactionsInputSchema,
     },
     safely(async (input) => {
@@ -92,7 +92,7 @@ export const registerMcpTools = (server: McpServer, userId: string) => {
     'add_transaction',
     {
       description:
-        'Create a new transaction. Look up accountId/categoryId via list_accounts/list_categories first. categoryId is required for income and expense.',
+        'Create a new transaction. Look up accountId/categoryId via list_accounts/list_categories first. categoryId is required for income and expense. accountId may be left out only for investment_buy/investment_sell made outside the app (no balance moves). Balance adjustments are made in the app, not here.',
       inputSchema: transactionShape,
     },
     safely(async (input) => {

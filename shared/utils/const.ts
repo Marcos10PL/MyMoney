@@ -1,34 +1,14 @@
 export const VALIDATION = {
-  LOGIN_MIN_LENGTH: 3,
   LOGIN_MAX_LENGTH: 255,
-  PASSWORD_MIN_LENGTH: 8,
+  PASSWORD_MAX_LENGTH: 255,
 
-  ACCOUNT_NAME_MIN_LENGTH: 3,
-  ACCOUNT_NAME_MAX_LENGTH: 255,
-  ACCOUNT_DESCRIPTION_MAX_LENGTH: 2500,
-  ACCOUNT_DESCRIPTION_MIN_LENGTH: 3,
+  NAME_MAX_LENGTH: 50,
+  DESCRIPTION_MAX_LENGTH: 500,
 
-  BANK_NAME_MIN_LENGTH: 3,
-  BANK_NAME_MAX_LENGTH: 255,
+  SEARCH_MAX_LENGTH: 100,
 
-  TRANSACTION_NAME_MIN_LENGTH: 3,
-  TRANSACTION_NAME_MAX_LENGTH: 255,
-  TRANSACTION_DESCRIPTION_MIN_LENGTH: 3,
-  TRANSACTION_DESCRIPTION_MAX_LENGTH: 500,
-  TRANSACTION_COUNTERPARTY_MIN_LENGTH: 3,
-  TRANSACTION_COUNTERPARTY_MAX_LENGTH: 255,
+  TRANSACTION_NAME_MAX_LENGTH: 100,
   TRANSACTION_AMOUNT_MAX: 9999999999.99,
-
-  CATEGORY_NAME_MIN_LENGTH: 2,
-  CATEGORY_NAME_MAX_LENGTH: 100,
-
-  ASSET_NAME_MIN: 2,
-  ASSET_NAME_MAX: 255,
-  ASSET_DESCRIPTION_MAX: 1000,
-
-  PORTFOLIO_NAME_MIN: 2,
-  PORTFOLIO_NAME_MAX: 255,
-  PORTFOLIO_DESCRIPTION_MAX: 1000,
 } as const
 
 // default and the only currency for now
@@ -41,6 +21,17 @@ export const ACCOUNT_TYPES = {
   OTHER: 'other',
 } as const satisfies Record<string, AppAccountType>
 
+export type LimitResource =
+  | 'transactions'
+  | 'accounts'
+  | 'banks'
+  | 'categories'
+  | 'assets'
+  | 'snapshotsPerAsset'
+  | 'portfolios'
+  | 'sectionsPerPortfolio'
+  | 'itemsPerPortfolio'
+
 export const TRANSACTION_TYPES = {
   INCOME: 'income',
   EXPENSE: 'expense',
@@ -49,6 +40,7 @@ export const TRANSACTION_TYPES = {
   LOAN_RETURNED: 'loan_returned',
   INVESTMENT_BUY: 'investment_buy',
   INVESTMENT_SELL: 'investment_sell',
+  ADJUSTMENT: 'adjustment',
 } as const satisfies Record<string, AppTransactionType>
 
 export const TRANSACTION_SORT_COLUMNS = [

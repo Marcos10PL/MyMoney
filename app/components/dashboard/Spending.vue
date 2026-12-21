@@ -58,7 +58,7 @@ const showAddTile = computed(
 const max = computed(() => Math.max(...all.value.map((r) => r.total), 1))
 const barClass = computed(() => CATEGORY_TABS_BAR[tab.value])
 
-const { openCategoryStats, openCategory } = useModals()
+const { openCategoryStats, openCategory, addTransaction } = useModals()
 const addCategory = async () => {
   if (await openCategory({ row: null })) refreshDashboard()
 }
@@ -159,6 +159,12 @@ const openAll = () =>
         @click="addCategory"
       />
     </template>
+    <UiAddTile
+      v-else-if="addTile"
+      label="Dodaj transakcję"
+      class="flex-1 min-h-28"
+      @click="addTransaction()"
+    />
     <UiEmptyState v-else>
       {{
         tab === CATEGORY_TYPES.EXPENSE

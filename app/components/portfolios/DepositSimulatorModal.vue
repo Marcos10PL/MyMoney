@@ -113,7 +113,7 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
         v-if="!portfolio || rows.length === 0"
         class="text-center text-muted py-4"
       >
-        Brak aktywów w portfelu.
+        Brak pozycji w portfelu
       </div>
       <div v-else class="space-y-4">
         <div class="flex flex-col md:flex-row items-center gap-2">
@@ -125,14 +125,14 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
               :required="false"
               :min="0"
               :format-options="amountFormat"
-              placeholder="Kwota do wpłaty"
+              placeholder="0,00"
               class="flex-1"
               @update:model-value="(val) => onDepositEdit(val ?? null)"
             />
 
             <UiIconButton
               icon="i-lucide-rotate-ccw"
-              label="Resetuj do sugestii"
+              label="Przywróć sugerowany podział"
               variant="outline"
               color="neutral"
               class="shrink-0"
@@ -142,7 +142,7 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
           </div>
           <USwitch
             v-model="autoSplit"
-            label="Auto-podział"
+            label="Podział automatyczny"
             class="mx-1 shrink-0 ml-auto mt-1 md:mt-0"
           />
         </div>
@@ -172,7 +172,7 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
               >
                 cel: {{ formatPercent(row.original.targetPercent) }}%
                 <template v-if="row.original.maxDeviation !== null">
-                  ± {{ formatPercent(row.original.maxDeviation, 0) }} pp
+                  ± {{ formatPercent(row.original.maxDeviation, 0) }} p.p.
                 </template>
               </p>
             </template>
@@ -225,7 +225,7 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
                 class="tabular-nums"
               >
                 {{
-                  formatSignedPercent(row.original.after.deviation, 1, ' pp')
+                  formatSignedPercent(row.original.after.deviation, 1, ' p.p.')
                 }}
               </UBadge>
               <span v-else class="text-muted">—</span>

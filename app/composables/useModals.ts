@@ -4,6 +4,7 @@ import {
   LazyPortfoliosDepositSimulatorModal,
   LazyModalFormAccount,
   LazyModalFormAccountDelete,
+  LazyModalFormAccountReconcile,
   LazyModalFormAssetDelete,
   LazyModalFormAsset,
   LazyModalFormAssetValue,
@@ -25,6 +26,8 @@ const factories = {
     o.create(LazyModalFormAccount, { destroyOnClose: true }),
   accountDelete: (o: Overlay) =>
     o.create(LazyModalFormAccountDelete, { destroyOnClose: true }),
+  accountReconcile: (o: Overlay) =>
+    o.create(LazyModalFormAccountReconcile, { destroyOnClose: true }),
   assetDelete: (o: Overlay) =>
     o.create(LazyModalFormAssetDelete, { destroyOnClose: true }),
   bank: (o: Overlay) => o.create(LazyModalFormBank, { destroyOnClose: true }),
@@ -69,6 +72,8 @@ export const useModals = () => {
     openAccount: (props: PropsOf<'account'>) => get('account').open(props),
     openAccountDelete: (props: PropsOf<'accountDelete'>) =>
       get('accountDelete').open(props),
+    openAccountReconcile: (props: PropsOf<'accountReconcile'>) =>
+      get('accountReconcile').open(props),
     openAssetDelete: (props: PropsOf<'assetDelete'>) =>
       get('assetDelete').open(props),
     openBank: (props: PropsOf<'bank'>) => get('bank').open(props),
@@ -95,11 +100,24 @@ export const useModals = () => {
     openCategoryStats: (props: PropsOf<'categoryStats'>) =>
       get('categoryStats').open(props),
 
-    editTransaction: (row: Transaction) =>
-      row.type === TRANSACTION_TYPES.INVESTMENT_BUY ||
-      row.type === TRANSACTION_TYPES.INVESTMENT_SELL
+    // an opening changes in its account's form, a reconcile by reconciling again
+    editTransaction: async (row: Transaction) => {
+      if (row.type === TRANSACTION_TYPES.ADJUSTMENT) {
+        const accountsStore = useAccountsStore()
+        await accountsStore.fetchAccounts()
+        const account = accountsStore.accounts.find(
+          (a) => a.id === row.account?.id
+        )
+        if (!account) return false
+        return row.isOpening
+          ? get('account').open({ row: account })
+          : get('accountReconcile').open({ account, row })
+      }
+      return row.type === TRANSACTION_TYPES.INVESTMENT_BUY ||
+        row.type === TRANSACTION_TYPES.INVESTMENT_SELL
         ? get('investmentBuy').open({ preselectedAssetId: row.asset?.id, row })
-        : get('transaction').open({ row }),
+        : get('transaction').open({ row })
+    },
 
     confirmDelete: (opts: {
       title: string

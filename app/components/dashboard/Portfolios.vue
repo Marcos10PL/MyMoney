@@ -30,15 +30,16 @@ const portfolios = computed(() =>
         class="h-14 flex items-center justify-between gap-4 rounded-xl mm-inset px-3"
       >
         <div>
-          <UiSkeletonText class="font-semibold leading-6" width="w-36" />
-          <UiSkeletonText class="text-caption" width="w-20" />
+          <UiSkeletonText class="font-semibold leading-6" width="w-36" inset />
+          <UiSkeletonText class="text-caption" width="w-20" inset />
         </div>
         <div>
           <UiSkeletonText
             class="font-bold leading-6 justify-end"
             width="w-24"
+            inset
           />
-          <UiSkeletonText class="text-caption justify-end" width="w-16" />
+          <UiSkeletonText class="text-caption justify-end" width="w-16" inset />
         </div>
       </div>
     </div>
@@ -52,7 +53,7 @@ const portfolios = computed(() =>
         v-if="portfolios.length < SLOTS"
         :label="portfolios.length ? 'Dodaj portfel' : 'Dodaj pierwszy portfel'"
         class="w-full"
-        :class="portfolios.length ? 'h-14' : 'h-30'"
+        :class="portfolios.length ? 'min-h-14' : 'min-h-30'"
         @click="addPortfolio"
       />
     </div>

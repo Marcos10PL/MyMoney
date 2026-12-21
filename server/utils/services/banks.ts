@@ -20,7 +20,10 @@ export const createBank = async (
   user: UserScope,
   body: BankBody
 ): Promise<Bank> => {
-  await requireFreeName(user, body.name)
+  await Promise.all([
+    requireFreeName(user, body.name),
+    requireBelowLimit(user, 'banks'),
+  ])
   const [bank] = await db
     .insert(banks)
     .values({ userId: user.userId, name: body.name })

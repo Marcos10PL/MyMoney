@@ -1,6 +1,6 @@
 export const LEFT_MESSAGES = {
-  logout: { text: 'Wylogowano pomyślnie.', error: false },
-  expired: { text: 'Twoja sesja wygasła. Zaloguj się ponownie.', error: true },
+  logout: { text: 'Wylogowano pomyślnie', error: false },
+  expired: { text: 'Sesja wygasła. Wymagane ponowne logowanie.', error: true },
 } as const
 export type LeftReason = keyof typeof LEFT_MESSAGES
 

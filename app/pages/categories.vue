@@ -98,7 +98,9 @@ const categoryLink = (category: Category) =>
 
         <template v-if="!collapsed.includes(panel.type)">
           <UInput
+            v-if="showSkeleton || panel.total > SEARCH_FROM"
             v-model="search[panel.type]"
+            :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
             placeholder="Szukaj..."
             icon="i-lucide-search"
             class="mb-3 w-full @xl/main:max-w-xs"
@@ -123,13 +125,15 @@ const categoryLink = (category: Category) =>
               @delete="deleteCategory(category)"
             />
           </div>
-          <UiEmptyState v-else>
-            {{
-              search[panel.type].trim()
-                ? 'Nic nie znaleziono'
-                : 'Brak kategorii'
-            }}
-          </UiEmptyState>
+          <UiEmptyState v-else-if="panel.total"
+            >Nic nie znaleziono</UiEmptyState
+          >
+          <UiAddTile
+            v-else
+            label="Dodaj pierwszą kategorię"
+            class="w-full min-h-28"
+            @click="addCategory(panel.type)"
+          />
         </template>
       </UiPanel>
     </div>

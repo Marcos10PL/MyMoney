@@ -23,6 +23,7 @@ type YearRow = {
   expense: number
   saldo: number
   wealth: number
+  adjustments: number
   rate: number | null
   current: boolean
   months: AnalysisMonth[]
@@ -40,6 +41,7 @@ const years = computed<YearRow[]>(() => {
         expense: 0,
         saldo: 0,
         wealth: 0,
+        adjustments: 0,
         rate: null,
         current: false,
         months: [],
@@ -50,6 +52,7 @@ const years = computed<YearRow[]>(() => {
     y.expense += m.expense
     y.saldo += m.saldo
     y.wealth += m.wealth
+    y.adjustments += m.adjustments
     y.current ||= m.current
     y.months.push(m)
   }
@@ -64,6 +67,7 @@ type Row = {
   expense: number
   saldo: number
   wealth: number
+  adjustments: number
   rate: number | null
   current: boolean
   month?: AnalysisMonth
@@ -129,7 +133,10 @@ const SKELETON_CELLS = { label: 'w-28', rate: 'w-10' }
 
 const footCell = 'px-4 py-3 first:ps-5 last:pe-5 text-sm'
 
-const invest = (x: { saldo: number; wealth: number }) => x.wealth - x.saldo
+type Change = { saldo: number; wealth: number; adjustments: number }
+
+// a reconcile is neither saved nor earned
+const invest = (x: Change) => x.wealth - x.saldo - x.adjustments
 
 const totals = computed(() => {
   const sum = (pick: (m: AnalysisMonth) => number) => sumBy(months, pick)
@@ -138,13 +145,12 @@ const totals = computed(() => {
     expense: sum((m) => m.expense),
     saldo: sum((m) => m.saldo),
     wealth: sum((m) => m.wealth),
+    adjustments: sum((m) => m.adjustments),
   }
 })
 
-const pick = (
-  x: { saldo: number; wealth: number },
-  key: 'saldo' | 'invest' | 'wealth'
-) => (key === 'invest' ? invest(x) : x[key])
+const pick = (x: Change, key: 'saldo' | 'invest' | 'wealth') =>
+  key === 'invest' ? invest(x) : x[key]
 
 // a total of one month would only repeat it
 const foot = computed(() => [
@@ -241,6 +247,10 @@ const monthLink = (m: AnalysisMonth) =>
             :value="pick(row.original, key)"
             :options="{ includeZero: true, signed: true }"
           />
+          <AnalysisAdjustmentsNote
+            v-if="key === 'wealth'"
+            :value="row.original.adjustments"
+          />
         </template>
         <template #rate-cell="{ row }">
           {{ formatWholePercent(row.original.rate) }}
@@ -253,12 +263,12 @@ const monthLink = (m: AnalysisMonth) =>
             class="bg-mm-inset font-semibold"
           >
             <td :class="[footCell, 'text-muted']">
-              <UiSkeletonText v-if="loading" width="w-32" />
+              <UiSkeletonText v-if="loading" width="w-32" inset />
               <template v-else>{{ f.label }}</template>
             </td>
             <template v-if="loading">
               <td v-for="j in 6" :key="j" :class="footCell">
-                <UiSkeletonText width="w-20" class="justify-end" />
+                <UiSkeletonText width="w-20" class="justify-end" inset />
               </td>
             </template>
             <template v-else>
@@ -276,6 +286,10 @@ const monthLink = (m: AnalysisMonth) =>
                 <UiAmount
                   :value="pick(f, key)"
                   :options="{ includeZero: true, signed: true }"
+                />
+                <AnalysisAdjustmentsNote
+                  v-if="key === 'wealth'"
+                  :value="f.adjustments"
                 />
               </td>
               <td :class="[footCell, 'text-right text-muted']">

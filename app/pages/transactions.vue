@@ -78,15 +78,18 @@ const onRowSelect = (_e: Event, row: { original: Transaction }) => {
   if (!showSkeleton.value) openEdit(row.original)
 }
 
+const deleteEffect = (t: Transaction) => {
+  if (!t.account) return 'Zmieni się wkład i zwrot aktywa.'
+  if (t.type !== TRANSACTION_TYPES.TRANSFER) return 'Saldo konta się zmieni.'
+  return t.toAccount
+    ? 'Przelew zniknie z obu kont.'
+    : 'Wpływ zniknie z tego konta.'
+}
+
 const deleteTransaction = (transaction: Transaction) =>
   confirmDelete({
-    title: `Usuń transakcję '${transaction.name}'.`,
-    description:
-      transaction.type !== TRANSACTION_TYPES.TRANSFER
-        ? 'Czy na pewno chcesz usunąć tę transakcję? Tej operacji nie można cofnąć.'
-        : transaction.toAccount
-          ? 'Przelew zniknie z obu kont. Tej operacji nie można cofnąć.'
-          : 'Wpływ zniknie z tego konta. Tej operacji nie można cofnąć.',
+    title: `Usunąć transakcję „${transaction.name}”?`,
+    description: `${deleteEffect(transaction)} Tej operacji nie można cofnąć.`,
     success: 'Transakcja została usunięta',
     error: 'Nie udało się usunąć transakcji',
     url: `/api/transactions/${transaction.id}`,
@@ -266,6 +269,7 @@ const VIEW_TABS = [
           <div class="flex flex-wrap items-center gap-2">
             <UInput
               v-model="search"
+              :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
               placeholder="Szukaj po nazwie..."
               icon="i-lucide-search"
               size="lg"
@@ -318,7 +322,11 @@ const VIEW_TABS = [
           :skeleton-rows="limit"
           :skeleton-cells="SKELETON_CELLS"
           :loading="pending && !showSkeleton"
-          empty="Brak transakcji w wybranym okresie"
+          :empty="
+            filterCount || search.trim()
+              ? 'Brak transakcji spełniających filtry'
+              : 'Brak transakcji w tym okresie'
+          "
           :sorting-options="{ manualSorting: true }"
           :ui="{
             base: 'table-fixed w-full min-w-160',

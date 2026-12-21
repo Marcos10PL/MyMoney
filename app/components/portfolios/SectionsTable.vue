@@ -102,7 +102,7 @@ const SKELETON_CELLS: SkeletonCells = {
 const target = (s: PortfolioSection) =>
   s.targetPercent === null
     ? '—'
-    : `${formatPercent(s.targetPercent, 0)}%${s.maxDeviation ? ` ±${formatPercent(s.maxDeviation, 0)} pp` : ''}`
+    : `${formatPercent(s.targetPercent, 0)}%${s.maxDeviation ? ` ±${formatPercent(s.maxDeviation, 0)} p.p.` : ''}`
 const subtitle = (s: PortfolioSection) => {
   const item = single(s)
   if (item) return portfolioItemSubtitle(item)
@@ -126,7 +126,7 @@ const sectionFigures = (s: PortfolioSection): Record<FigureId, Figure> => ({
   share: { value: `${formatPercent(s.actualPercent)}%` },
   target: { value: target(s) },
   drift: {
-    value: s.drift === null ? '—' : formatSignedPercent(s.drift, 1, ' pp'),
+    value: s.drift === null ? '—' : formatSignedPercent(s.drift, 1, ' p.p.'),
     class: s.isDrifting ? 'text-warning font-medium' : '',
   },
 })

@@ -58,6 +58,7 @@ const TYPE_ORDER: AppTransactionType[] = [
   TRANSACTION_TYPES.LOAN_RETURNED,
   TRANSACTION_TYPES.INVESTMENT_BUY,
   TRANSACTION_TYPES.INVESTMENT_SELL,
+  TRANSACTION_TYPES.ADJUSTMENT,
 ]
 
 const categoryTypes = computed<AppCategoryType[]>(() =>
@@ -70,10 +71,7 @@ const categoryGroups = computed(() =>
   CATEGORY_TABS.filter((tab) => categoryTypes.value.includes(tab.value)).map(
     (tab) => ({
       label: tab.label,
-      items: categoriesStore.categories
-        .filter((c) => c.type === tab.value)
-        .sort((x, y) => y.usageCount - x.usageCount)
-        .map((c) => ({ value: c.id, label: c.name })),
+      items: categoryOptions(categoriesStore.categories, tab.value),
     })
   )
 )
@@ -108,7 +106,7 @@ const accountGroups = useAccountGroups()
 
         <div class="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-4">
           <section
-            class="rounded-xl border border-default bg-elevated/30 p-3 sm:p-4"
+            class="flex flex-col rounded-xl border border-default bg-elevated/30 p-3 sm:p-4"
           >
             <TransactionsFilterSection
               label="Kategorie"
@@ -118,8 +116,8 @@ const accountGroups = useAccountGroups()
             <UiChipPicker
               v-model="draft.categoryIds"
               :groups="categoryGroups"
+              class="flex-1"
               :loading="categoriesStore.loading"
-              :search-min="0"
               multiple
               search-placeholder="Szukaj kategorii..."
               :empty-text="
@@ -131,7 +129,7 @@ const accountGroups = useAccountGroups()
           </section>
 
           <section
-            class="rounded-xl border border-default bg-elevated/30 p-3 sm:p-4"
+            class="flex flex-col rounded-xl border border-default bg-elevated/30 p-3 sm:p-4"
           >
             <TransactionsFilterSection
               label="Konta"
@@ -141,9 +139,10 @@ const accountGroups = useAccountGroups()
             <UiChipPicker
               v-model="draft.accountIds"
               :groups="accountGroups"
+              class="flex-1"
               :loading="accountsStore.loading"
               multiple
-              search-placeholder="Szukaj konta lub banku..."
+              search-placeholder="Szukaj konta lub instytucji..."
               empty-text="Brak kont"
             />
           </section>

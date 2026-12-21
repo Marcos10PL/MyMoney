@@ -39,8 +39,6 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
 
     await refreshSession()
     await navigateTo('/')
-
-    showSuccess('Zalogowano pomyślnie.')
   } catch (error) {
     showError(errorMessage(error, 'Wystąpił błąd podczas logowania'))
   } finally {
@@ -61,14 +59,15 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
       v-model="state.login"
       :max-length="VALIDATION.LOGIN_MAX_LENGTH"
       name="login"
-      placeholder="Login..."
+      placeholder="Login"
     />
 
     <UiInput
       v-model="state.password"
+      :max-length="VALIDATION.PASSWORD_MAX_LENGTH"
       name="password"
       type="password"
-      placeholder="Hasło..."
+      placeholder="Hasło"
     />
 
     <UButton type="submit" :loading="loading" block> Zaloguj się </UButton>

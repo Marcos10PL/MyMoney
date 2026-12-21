@@ -21,11 +21,25 @@ onMounted(() => {
 const assetGroups = useAssetGroups()
 const accountGroups = useAccountGroups()
 
+const { openAsset, openAccount } = useModals()
+const addAsset = async () => {
+  const id = await pickAdded(assetGroups, async () => {
+    if (!(await openAsset({ row: null }))) return false
+    await assetsStore.fetchAssets({ force: true })
+    return true
+  })
+  if (id) state.assetId = id
+}
+const addAccount = async () => {
+  const id = await pickAdded(accountGroups, () => openAccount({ row: null }))
+  if (id) state.accountId = id
+}
+
 const isEdit = !!row
 
 const state = reactive<Partial<State>>({
   assetId: preselectedAssetId ?? undefined,
-  accountId: row?.account?.id ?? undefined,
+  accountId: row ? (row.account?.id ?? OUTSIDE_APP) : undefined,
   amount: row?.amount ? Number(row.amount) : undefined,
   date: row?.date ?? todayIso(),
   name: row?.name ?? '',
@@ -38,6 +52,11 @@ const state = reactive<Partial<State>>({
 const showDescription = ref(!!state.description)
 
 const isSell = computed(() => state.type === TRANSACTION_TYPES.INVESTMENT_SELL)
+// a trade from outside the app: no account, so the picker steps aside
+const isOutside = computed({
+  get: () => state.accountId === OUTSIDE_APP,
+  set: (on) => (state.accountId = on ? OUTSIDE_APP : undefined),
+})
 const selectedAsset = computed(() =>
   assetsStore.assets.find((a) => a.id === state.assetId)
 )
@@ -66,8 +85,14 @@ watch(suggestedMarketValue, (v) => (marketValue.value = v))
 
 const saveValuation = ref(true)
 
+// off: the field empties, its placeholder says why (as the gain weight)
+const shownValue = computed({
+  get: () => (saveValuation.value ? marketValue.value : undefined),
+  set: (v) => (marketValue.value = v ?? undefined),
+})
+
 const valuationHelp = computed(() => {
-  if (!saveValuation.value) return 'Wycena aktywa pozostanie bez zmian'
+  if (!saveValuation.value) return undefined
   const asset = selectedAsset.value
   const before =
     asset && marketValue.value !== asset.currentValue
@@ -109,11 +134,11 @@ const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
       isEdit
         ? 'Transakcja została zaktualizowana'
         : isSell.value
-          ? 'Sprzedaż aktywa została zapisana'
-          : 'Zakup aktywa został zapisany',
+          ? 'Transakcja sprzedaży została dodana'
+          : 'Transakcja zakupu została dodana',
     error: isEdit
       ? 'Nie udało się zaktualizować transakcji'
-      : 'Nie udało się zapisać transakcji',
+      : 'Nie udało się dodać transakcji',
     close: () => emit('close', true),
   }
 )
@@ -144,18 +169,29 @@ const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
           />
         </UFormField>
 
+        <USwitch
+          v-model="isOutside"
+          label="Spoza aplikacji"
+          :description="
+            isSell
+              ? 'Sprzedaż zmniejszy wkład, a saldo żadnego konta się nie zmieni'
+              : 'Zakup zwiększy wkład, a saldo żadnego konta się nie zmieni'
+          "
+        />
+
         <UiAmountField
           v-model="state.amount"
-          label="Kwota"
-          :hint="isSell ? 'na konto' : 'z konta'"
+          :label="isSell ? 'Kwota sprzedaży' : 'Koszt zakupu'"
+          :hint="isOutside ? undefined : isSell ? 'na konto' : 'z konta'"
         />
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <UiInput
             v-model="state.name"
+            :max-length="VALIDATION.TRANSACTION_NAME_MAX_LENGTH"
             name="name"
             label="Nazwa"
-            :placeholder="defaultName || 'Nazwa transakcji'"
+            :placeholder="defaultName || 'np. Zakup obligacji'"
           />
 
           <UiDateField
@@ -168,39 +204,47 @@ const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
         </div>
 
         <!-- a trade left without an asset (it was deleted) can get another -->
-        <UFormField name="assetId" label="Aktywo" required>
-          <UiChipPicker
-            v-model="state.assetId"
-            collapsible
-            class="rounded-xl border border-default bg-elevated/30 p-3"
-            :groups="assetGroups"
-            :loading="assetsStore.loading"
-            :disabled="isEdit && !!preselectedAssetId"
-            search-placeholder="Szukaj aktywa..."
-            empty-text="Brak aktywów"
-            list-class="max-h-44"
-          />
-        </UFormField>
+        <UiPickerField
+          v-model="state.assetId"
+          name="assetId"
+          label="Aktywo"
+          add-label="Dodaj aktywo"
+          empty-label="Dodaj pierwsze aktywo"
+          :groups="assetGroups"
+          :loading="assetsStore.loading"
+          :disabled="isEdit && !!preselectedAssetId"
+          search-placeholder="Szukaj aktywa..."
+          @add="addAsset"
+        />
 
-        <UFormField
+        <UiPickerField
+          v-if="!isOutside"
+          v-model="state.accountId"
           name="accountId"
           :label="isSell ? 'Na konto' : 'Z konta'"
-          required
-        >
-          <UiChipPicker
-            v-model="state.accountId"
-            collapsible
-            class="rounded-xl border border-default bg-elevated/30 p-3"
-            :groups="accountGroups"
-            :loading="accountsStore.loading"
-            search-placeholder="Szukaj konta lub banku..."
-            empty-text="Brak kont"
-            list-class="max-h-44"
-          />
-        </UFormField>
+          add-label="Dodaj konto"
+          empty-label="Dodaj pierwsze konto"
+          :groups="accountGroups"
+          :loading="accountsStore.loading"
+          search-placeholder="Szukaj konta lub instytucji..."
+          @add="addAccount"
+        />
 
         <!-- a new trade can value the asset at once, to correct by hand -->
-        <UFormField v-if="!isEdit" label="Nowa wycena" :help="valuationHelp">
+        <UFormField v-if="!isEdit" :help="valuationHelp">
+          <template #label>
+            <span class="flex items-center gap-1">
+              Nowa wycena
+              <!-- -my-1: the 24px button must not stretch the label line -->
+              <UiInfoPopover
+                description="Łączna wartość posiadanego aktywa po transakcji"
+                variant="ghost"
+                size="xs"
+                align="start"
+                class="-my-1"
+              />
+            </span>
+          </template>
           <template #hint>
             <USwitch
               v-model="saveValuation"
@@ -209,14 +253,16 @@ const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
             />
           </template>
           <UInputNumber
-            v-model="marketValue"
+            v-model="shownValue"
             :disabled="!saveValuation"
             :min="0"
             :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
             :increment="false"
             :decrement="false"
             :step-snapping="false"
-            placeholder="0,00"
+            :placeholder="
+              saveValuation ? '0,00' : 'Wycena aktywa pozostanie bez zmian'
+            "
             locale="pl-PL"
             class="w-full"
             :format-options="{
@@ -229,9 +275,10 @@ const { loading, changed, onSubmit, formId } = useModalForm<InvestmentBuyBody>(
         <UiTextarea
           v-if="showDescription"
           v-model="state.description"
+          :max-length="VALIDATION.DESCRIPTION_MAX_LENGTH"
           name="description"
           label="Opis"
-          placeholder="Notatka..."
+          placeholder="Krótki opis..."
           :required="false"
           :rows="2"
         />

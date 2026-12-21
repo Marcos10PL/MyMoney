@@ -17,7 +17,10 @@ const OUTFLOW_TYPES: AppTransactionType[] = [
   TRANSACTION_TYPES.INVESTMENT_BUY,
 ]
 
+// a trade from outside the app moves no balance; an adjustment is signed
 export const balanceDeltaSql = sql`case
+  when ${transactions.accountId} is null then 0
+  when ${transactions.type} = ${TRANSACTION_TYPES.ADJUSTMENT} then ${transactions.amount}
   when ${inArray(transactions.type, INFLOW_TYPES)} then ${transactions.amount}
   when ${inArray(transactions.type, OUTFLOW_TYPES)} then -${transactions.amount}
   when ${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} then
@@ -40,11 +43,15 @@ export const toNumOrNull = (v: string | null) =>
   v == null ? null : parseFloat(v)
 export const toDecimal = (v: number | null) => (v == null ? null : String(v))
 
-export const apiError = (statusCode: number, code: ErrorCode) =>
+export const apiError = (
+  statusCode: number,
+  code: ErrorCode,
+  params?: ApiErrorData['params']
+) =>
   createError({
     statusCode,
     message: code,
-    data: { code } satisfies ApiErrorData,
+    data: { code, params } satisfies ApiErrorData,
   })
 
 export const utcDay = (date: Date) => date.toISOString().slice(0, 10)

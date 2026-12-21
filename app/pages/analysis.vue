@@ -63,7 +63,7 @@ const buildMonths = (start: CalendarDate, last: CalendarDate) => {
   if (start.compare(firstDay) < 0) start = firstDay
 
   const flows = new Map(data.value!.months.map((r) => [r.month, r]))
-  const wealth = new Map(data.value!.wealth.map((r) => [r.month, r.change]))
+  const wealth = new Map(data.value!.wealth.map((r) => [r.month, r]))
   const list: AnalysisMonth[] = []
   for (let d = start; d.compare(last) <= 0; d = d.add({ months: 1 })) {
     const key = monthKey(d)
@@ -75,7 +75,8 @@ const buildMonths = (start: CalendarDate, last: CalendarDate) => {
       income,
       expense,
       saldo,
-      wealth: wealth.get(key) ?? 0,
+      wealth: wealth.get(key)?.change ?? 0,
+      adjustments: wealth.get(key)?.adjustments ?? 0,
       rate: savingsRate(income, expense),
       current: key === currentKey,
       from: d.toString(),
@@ -108,6 +109,7 @@ const averageOf = (list: AnalysisMonth[]): AnalysisAverages => {
     expense: expense / n,
     saldo: (income - expense) / n,
     wealth: sum((m) => m.wealth) / n,
+    adjustments: sum((m) => m.adjustments) / n,
     rate: savingsRate(income, expense),
   }
 }
@@ -233,7 +235,7 @@ const { addTransaction } = useModals()
     <UiAddTile
       v-if="noData"
       label="Dodaj pierwszą transakcję"
-      class="min-h-40"
+      class="w-full min-h-40"
       @click="addTransaction"
     />
 
@@ -241,7 +243,7 @@ const { addTransaction } = useModals()
       v-else-if="emptyPeriod"
       class="py-16 text-center text-sm text-dimmed rounded-2xl border border-dashed border-default"
     >
-      Brak danych w wybranym okresie
+      Brak danych w tym okresie
     </p>
 
     <div v-else class="space-y-4">

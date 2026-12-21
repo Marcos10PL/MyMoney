@@ -25,9 +25,10 @@ export const ERROR_CODES = {
   ITEM_WHOLE_TAKEN: 'ITEM_WHOLE_TAKEN',
   ITEM_EXCEEDS_HOLDING: 'ITEM_EXCEEDS_HOLDING',
   ITEM_GAIN_WEIGHT_EXCEEDED: 'ITEM_GAIN_WEIGHT_EXCEEDED',
+  LIMIT_REACHED: 'LIMIT_REACHED',
   SAVE_FAILED: 'SAVE_FAILED',
 } as const
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
 
-export type ApiErrorData = { code: ErrorCode }
+export type ApiErrorData = { code: ErrorCode; params?: Record<string, unknown> }

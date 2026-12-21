@@ -67,6 +67,11 @@ const formatDay = (day: string) => {
       </li>
     </ul>
 
-    <UiEmptyState v-else>Brak transakcji</UiEmptyState>
+    <UiAddTile
+      v-else
+      label="Dodaj pierwszą transakcję"
+      class="flex-1 min-h-28"
+      @click="addTransaction()"
+    />
   </UiPanel>
 </template>

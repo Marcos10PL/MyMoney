@@ -20,7 +20,7 @@ const sparkColor = computed(() =>
 <template>
   <NuxtLink
     :to="`${LINKS.PORTFOLIOS}/${portfolio.id}`"
-    class="flex flex-col gap-4 min-h-60 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    class="flex flex-col gap-4 min-h-72 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
   >
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
@@ -79,10 +79,8 @@ const sparkColor = computed(() =>
       class="flex-1 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-default p-4 text-center"
     >
       <UIcon name="i-lucide-folder-plus" class="size-6 text-dimmed" />
-      <p class="text-sm font-medium text-highlighted">Portfel jest pusty</p>
-      <p class="text-caption text-muted">
-        Otwórz go i dodaj konta lub aktywa, żeby śledzić ich wartość
-      </p>
+      <p class="text-sm font-medium text-highlighted">Brak pozycji</p>
+      <p class="text-caption text-muted">Kliknij, aby zarządzać portfelem</p>
     </div>
     <div v-else class="flex-1" />
 

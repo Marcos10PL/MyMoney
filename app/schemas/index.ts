@@ -25,23 +25,19 @@ export const portfolioItemFormSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['allocatedAmount'],
-        ...issue('amountRequired'),
+        ...issue('required'),
       })
   })
 
 export const investmentBuySchema = z.object({
   assetId: idField,
-  accountId: idField,
+  accountId: idField
+    .or(z.literal(OUTSIDE_APP))
+    .transform((v) => (v === OUTSIDE_APP ? null : v)),
   amount: decimalField(0.01, VALIDATION.TRANSACTION_AMOUNT_MAX),
   date: dayField,
-  name: textField(
-    VALIDATION.TRANSACTION_NAME_MIN_LENGTH,
-    VALIDATION.TRANSACTION_NAME_MAX_LENGTH
-  ).optional(),
-  description: optionalTextField(
-    VALIDATION.TRANSACTION_DESCRIPTION_MIN_LENGTH,
-    VALIDATION.TRANSACTION_DESCRIPTION_MAX_LENGTH
-  ),
+  name: textField(VALIDATION.TRANSACTION_NAME_MAX_LENGTH).optional(),
+  description: optionalTextField(VALIDATION.DESCRIPTION_MAX_LENGTH),
   type: z
     .enum([TRANSACTION_TYPES.INVESTMENT_BUY, TRANSACTION_TYPES.INVESTMENT_SELL])
     .default(TRANSACTION_TYPES.INVESTMENT_BUY),

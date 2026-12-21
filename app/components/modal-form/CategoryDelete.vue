@@ -5,69 +5,101 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const store = useCategoriesStore()
+const { openCategory } = useModals()
 
 const count = category.transactionsCount
-const targets = computed(() =>
-  store.categories
-    .filter((c) => c.type === category.type && c.id !== category.id)
-    .sort((x, y) => y.usageCount - x.usageCount)
-    .map((c) => ({ value: c.id, label: c.name }))
-)
+const targets = computed(() => [
+  {
+    items: categoryOptions(store.categories, category.type, category.id),
+  },
+])
 
-const moveTo = ref<string>()
-const { loading, onSubmit } = useModalForm<string | undefined>(moveTo, {
-  save: (target) => store.deleteCategory(category.id, target),
+const MODES = [
+  {
+    value: 'move',
+    label: 'Przenieś transakcje',
+    description: 'Trafią do innej kategorii tego samego typu',
+  },
+  {
+    value: 'delete',
+    label: 'Usuń transakcje',
+    description: 'Salda kont zmienią się o kwoty usuniętych transakcji',
+  },
+]
+const state = reactive<{ mode: string; moveTo?: string }>({ mode: 'move' })
+
+const addTarget = async () => {
+  const id = await pickAdded(targets, () =>
+    openCategory({ row: null, type: category.type })
+  )
+  if (id) state.moveTo = id
+}
+
+const { loading, onSubmit } = useModalForm<typeof state>(state, {
+  save: ({ mode, moveTo }) =>
+    store.deleteCategory(
+      category.id,
+      !count ? {} : mode === 'move' ? { moveTo } : { withTransactions: true }
+    ),
   success: 'Kategoria została usunięta',
   error: 'Nie udało się usunąć kategorii',
   close: () => emit('close', true),
 })
+const moving = computed(() => !!count && state.mode === 'move')
 const onConfirm = () => {
-  if (count && !moveTo.value) return
-  onSubmit({ data: count ? moveTo.value : undefined })
+  if (moving.value && !state.moveTo) return
+  onSubmit({ data: { ...state } })
 }
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    :title="`Usuń kategorię '${category.name}'`"
+    :title="`Usunąć kategorię „${category.name}”?`"
     :dismissible="!loading"
   >
     <template #body>
       <div class="space-y-4 text-sm">
-        <template v-if="count">
-          <p class="text-muted">
-            Ta kategoria ma {{ count }}
+        <p class="text-muted">
+          <template v-if="count">
+            Kategoria ma {{ count }}
             {{ plural(count, ['transakcję', 'transakcje', 'transakcji']) }}.
-            Wybierz, do której kategorii je przenieść.
-          </p>
-          <UFormField v-if="targets.length" label="Przenieś do" required>
-            <UiChipPicker
-              v-model="moveTo"
-              collapsible
-              class="rounded-xl border border-default bg-elevated/30 p-3"
-              :groups="[{ items: targets }]"
-              :loading="store.loading"
-              search-placeholder="Szukaj kategorii..."
-              empty-text="Brak kategorii"
-              list-class="max-h-44"
-            />
-          </UFormField>
-          <p v-if="!targets.length" class="text-warning">
-            Nie ma innej kategorii tego typu. Najpierw dodaj kategorię, do
-            której trafią te transakcje.
-          </p>
-        </template>
-        <p v-else class="text-muted">
-          Kategoria nie ma transakcji. Tej operacji nie można cofnąć.
+            Przed usunięciem należy określić, co się z
+            {{ plural(count, ['nią', 'nimi', 'nimi']) }} stanie.
+          </template>
+          Tej operacji nie można cofnąć.
         </p>
+        <template v-if="count">
+          <URadioGroup v-model="state.mode" :items="MODES" variant="card" />
+          <UiWarning v-if="state.mode === 'delete'"
+            >Transakcje tej kategorii zostaną bezpowrotnie usunięte</UiWarning
+          >
+          <UiPickerField
+            v-if="moving"
+            v-model="state.moveTo"
+            name="moveTo"
+            label="Przenieś do"
+            add-label="Dodaj kategorię"
+            empty-label="Dodaj kategorię"
+            :groups="targets"
+            :loading="store.loading"
+            search-placeholder="Szukaj kategorii..."
+            @add="addTarget"
+          />
+        </template>
       </div>
     </template>
     <template #footer>
       <UiModalButtons
-        :label="count ? 'Przenieś i usuń' : 'Usuń'"
+        :label="
+          moving
+            ? 'Przenieś i usuń'
+            : count
+              ? 'Usuń razem z transakcjami'
+              : 'Usuń'
+        "
         :loading
-        :disabled="!!count && !moveTo"
+        :disabled="moving && !state.moveTo"
         type="error"
         @confirm="onConfirm"
         @cancel="open = false"

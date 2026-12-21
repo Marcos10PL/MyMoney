@@ -14,6 +14,9 @@ const uiStore = useUiStore()
     <template v-if="!uiStore.hideAmounts">{{
       TRANSACTION_TYPE_VISUALS[type].sign
     }}</template>
-    <UiAmount :value="Number(amount)" />
+    <UiAmount
+      :value="Number(amount)"
+      :options="{ signed: TRANSACTION_TYPE_VISUALS[type].signed }"
+    />
   </span>
 </template>

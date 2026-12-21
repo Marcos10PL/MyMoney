@@ -36,12 +36,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     const idx = accounts.value.findIndex((a) => a.id === id)
     const old = accounts.value[idx]
 
-    if (old)
-      accounts.value[idx] = {
-        ...res.data,
-        balance: old.balance,
-        usageCount: old.usageCount,
-      }
+    // the balance comes back: the opening may have moved it
+    if (old) accounts.value[idx] = { ...res.data, usageCount: old.usageCount }
   }
 
   const deleteAccount = async (id: string, withTransfers = false) => {

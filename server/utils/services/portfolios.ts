@@ -220,6 +220,7 @@ const requireGroup = async (
 }
 
 export const createPortfolio = async (user: UserScope, body: PortfolioBody) => {
+  await requireBelowLimit(user, 'portfolios')
   await db.insert(portfolios).values({
     userId: user.userId,
     name: body.name,
@@ -260,6 +261,9 @@ export const createSection = async (
   body: PortfolioSectionBody
 ) => {
   await requirePortfolio(user, portfolioId)
+  await requireBelowLimit(user, 'sectionsPerPortfolio', {
+    scopeId: portfolioId,
+  })
   await db.insert(portfolioSections).values({
     portfolioId,
     position: await nextSectionPosition(portfolioId),

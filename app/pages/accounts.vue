@@ -1,11 +1,22 @@
 <script setup lang="ts">
 const store = useAccountsStore()
 const banksStore = useBanksStore()
-const { openAccount, openAccountDelete, openBank, confirm } = useModals()
+const {
+  openAccount,
+  openAccountDelete,
+  openAccountReconcile,
+  openBank,
+  confirm,
+} = useModals()
 
 const { pending: firstLoad } = usePageData(
   'accounts-page',
-  () => Promise.all([store.fetchAccounts(), banksStore.fetchBanks()]),
+  // balances change with every transaction: fresh ones on each visit
+  () =>
+    Promise.all([
+      store.fetchAccounts({ force: true }),
+      banksStore.fetchBanks(),
+    ]),
   'Nie udało się pobrać kont'
 )
 const showSkeleton = computed(
@@ -79,6 +90,7 @@ const accountLink = (account: Account) =>
   transactionsLink({ accountId: account.id, period: RANGE_ALL })
 
 const deleteAccount = (account: Account) => openAccountDelete({ account })
+const reconcileAccount = (account: Account) => openAccountReconcile({ account })
 
 const bankCounts = (bankId: string) => {
   const own = store.accounts.filter((a) => a.bank?.id === bankId)
@@ -91,9 +103,13 @@ const bankCounts = (bankId: string) => {
   }
 }
 
-const sortedBanks = computed(() =>
-  [...banksStore.banks].sort((a, b) => a.name.localeCompare(b.name, 'pl'))
-)
+const bankSearch = ref('')
+const sortedBanks = computed(() => {
+  const term = bankSearch.value.trim().toLowerCase()
+  return banksStore.banks
+    .filter((b) => !term || b.name.toLowerCase().includes(term))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pl'))
+})
 
 const addBank = () => openBank({ row: null })
 
@@ -104,9 +120,9 @@ const editBank = async (bank: AppBank) => {
 
 const deleteBank = (bank: AppBank) =>
   confirm({
-    title: `Usuń instytucję '${bank.name}'.`,
+    title: `Usunąć instytucję „${bank.name}”?`,
     description:
-      'Konta tej instytucji zostaną, tylko bez przypisanej instytucji. Tej operacji nie można cofnąć.',
+      'Należące do niej konta zostaną bez przypisanej instytucji. Tej operacji nie można cofnąć.',
     successMessage: 'Instytucja została usunięta',
     errorMessage: 'Nie udało się usunąć instytucji',
     onConfirm: async () => {
@@ -206,6 +222,7 @@ const deleteBank = (bank: AppBank) =>
               :show-bank="byType"
               :transactions-link="accountLink(account)"
               @edit="editAccount(account)"
+              @reconcile="reconcileAccount(account)"
               @delete="deleteAccount(account)"
             />
           </div>
@@ -216,6 +233,14 @@ const deleteBank = (bank: AppBank) =>
         class="@5xl/main:col-span-4 @max-5xl/main:mt-2 @max-5xl/main:pt-6 @max-5xl/main:border-t @max-5xl/main:border-default"
       >
         <UiPanel title="Instytucje">
+          <UInput
+            v-if="!showBanksSkeleton && banksStore.banks.length > SEARCH_FROM"
+            v-model="bankSearch"
+            :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
+            placeholder="Szukaj..."
+            icon="i-lucide-search"
+            class="mb-4.5 w-full"
+          />
           <ul v-if="showBanksSkeleton" class="divide-y divide-default">
             <UiListRow v-for="i in 3" :key="i" loading subtitle="" />
           </ul>
@@ -240,6 +265,9 @@ const deleteBank = (bank: AppBank) =>
               </template>
             </UiListRow>
           </ul>
+          <UiEmptyState v-else-if="bankSearch.trim()">
+            Nic nie znaleziono
+          </UiEmptyState>
           <UiAddTile
             v-if="!showBanksSkeleton"
             label="Dodaj instytucję"

@@ -5,19 +5,11 @@ import { hasMaxDecimals } from '#shared/utils/money'
 
 // rules, not sentences: the app words the keys (app/utils/validation.ts)
 export type ValidationKey =
-  | 'loginTooShort'
-  | 'passwordTooShort'
+  | 'required'
   | 'maxDecimals'
   | 'dateInFuture'
   | 'dateBeforeMin'
-  | 'categoryRequired'
-  | 'transferTargetRequired'
   | 'transferSameAccount'
-  | 'counterpartyRequired'
-  | 'loanRequired'
-  | 'assetRequired'
-  | 'holdingRequired'
-  | 'amountRequired'
 
 export const issue = (
   key: ValidationKey,
@@ -28,12 +20,11 @@ export const issue = (
 
 export const idField = z.uuid()
 
-export const textField = (min: number, max: number) =>
-  z.string().trim().min(min).max(max)
+export const textField = (max: number) => z.string().trim().min(1).max(max)
 
 // an empty field is stored as null
-export const optionalTextField = (min: number, max: number) =>
-  textField(min, max)
+export const optionalTextField = (max: number) =>
+  textField(max)
     .nullish()
     .or(z.literal(''))
     .transform((v) => v || null)
@@ -44,6 +35,12 @@ export const decimalField = (min = 0, max?: number, scale = 2) =>
     issue('maxDecimals', { scale })
   )
 
+// a balance can be below zero (a credit card, an overdraft)
+export const signedAmountField = decimalField(
+  -VALIDATION.TRANSACTION_AMOUNT_MAX,
+  VALIDATION.TRANSACTION_AMOUNT_MAX
+)
+
 const withinDays = <T extends z.ZodType<string>>(field: T) =>
   field
     .refine(isNotFutureDay, issue('dateInFuture'))
@@ -51,20 +48,10 @@ const withinDays = <T extends z.ZodType<string>>(field: T) =>
 
 export const dayField = withinDays(z.iso.date())
 
-// the length checks as refinements: these fields have sentences of their own
-export const loginField = z
-  .string()
-  .trim()
-  .max(VALIDATION.LOGIN_MAX_LENGTH)
-  .refine(
-    (v) => v.length >= VALIDATION.LOGIN_MIN_LENGTH,
-    issue('loginTooShort')
-  )
+export const loginField = textField(VALIDATION.LOGIN_MAX_LENGTH)
 
 export const passwordField = z
   .string()
   .trim()
-  .refine(
-    (v) => v.length >= VALIDATION.PASSWORD_MIN_LENGTH,
-    issue('passwordTooShort', { min: VALIDATION.PASSWORD_MIN_LENGTH })
-  )
+  .min(1)
+  .max(VALIDATION.PASSWORD_MAX_LENGTH)

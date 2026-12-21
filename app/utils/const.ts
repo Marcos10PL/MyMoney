@@ -1,5 +1,15 @@
 export const ACTIONS_ID_COLUMN = 'actions'
 
+// a shorter list is read at a glance, without a search field
+export const SEARCH_FROM = 10
+
+// the account picker's choice for a trade from outside the app
+export const OUTSIDE_APP = 'outside'
+export const OUTSIDE_APP_LABEL = 'Spoza aplikacji'
+
+// a table closing a panel: the panel's bottom padding would lift the message
+export const PANEL_TABLE_UI = { empty: 'pt-[2.625rem] pb-[1.375rem]' }
+
 export const CATEGORY_TYPES_LABELS = {
   income: 'Przychód',
   expense: 'Wydatek',
@@ -34,6 +44,7 @@ export const TRANSACTION_TYPES_LABELS = {
   transfer: 'Przelew własny',
   investment_buy: 'Zakup aktywa',
   investment_sell: 'Sprzedaż aktywa',
+  adjustment: 'Korekta salda',
 } as const satisfies Record<AppTransactionType, string>
 
 export const TRANSACTION_TYPE_VISUALS: Record<
@@ -42,6 +53,7 @@ export const TRANSACTION_TYPE_VISUALS: Record<
     icon: string
     box: string
     sign: '+' | '-' | ''
+    signed?: boolean
     amount: string
     text: string
   }
@@ -87,6 +99,14 @@ export const TRANSACTION_TYPE_VISUALS: Record<
     sign: '-',
     amount: 'text-warning',
     text: 'text-warning',
+  },
+  adjustment: {
+    icon: 'i-lucide-scale',
+    box: 'bg-accented text-toned',
+    sign: '',
+    signed: true,
+    amount: 'text-highlighted',
+    text: 'text-toned',
   },
   loan_returned: {
     icon: 'i-lucide-handshake',

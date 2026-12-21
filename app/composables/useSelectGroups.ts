@@ -32,3 +32,25 @@ export const useAssetGroups = () => {
     },
   ])
 }
+
+export const categoryOptions = (
+  list: Category[],
+  type: AppCategoryType | undefined,
+  exceptId?: string
+) =>
+  list
+    .filter((c) => c.type === type && c.id !== exceptId)
+    .sort((x, y) => y.usageCount - x.usageCount)
+    .map((c) => ({ value: c.id, label: c.name }))
+
+type Options = Ref<{ items: { value: string }[] }[]>
+
+export const pickAdded = async (
+  groups: Options,
+  add: () => Promise<boolean>
+) => {
+  const values = () => groups.value.flatMap((g) => g.items.map((i) => i.value))
+  const before = new Set(values())
+  if (!(await add())) return
+  return values().find((v) => !before.has(v))
+}

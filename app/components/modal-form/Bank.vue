@@ -16,11 +16,11 @@ const { loading, changed, onSubmit, formId } = useModalForm<BankBody>(state, {
   save: (data) =>
     row ? store.updateBank(row.id, data) : store.createBank(data),
   success: row
-    ? 'Instytucja finansowa została zaktualizowana'
-    : 'Instytucja finansowa została dodana',
+    ? 'Instytucja została zaktualizowana'
+    : 'Instytucja została dodana',
   error: row
-    ? 'Nie udało się zaktualizować instytucji finansowej'
-    : 'Nie udało się dodać instytucji finansowej',
+    ? 'Nie udało się zaktualizować instytucji'
+    : 'Nie udało się dodać instytucji',
   close: () => emit('close', true),
 })
 </script>
@@ -40,9 +40,10 @@ const { loading, changed, onSubmit, formId } = useModalForm<BankBody>(state, {
       >
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
-          placeholder="Nazwa instytucji finansowej"
+          placeholder="np. mBank, PKO BP"
           autofocus
         />
       </UForm>

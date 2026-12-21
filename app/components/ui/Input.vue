@@ -38,7 +38,7 @@ const model = defineModel<string | number>()
       :ui="inputUI || { trailing: 'pe-1' }"
       :disabled
       :autofocus
-      :max-length
+      :maxlength="maxLength"
     >
       <template v-if="type === 'password'" #trailing>
         <UButton

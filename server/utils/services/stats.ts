@@ -28,7 +28,7 @@ const thinOutHistory = (points: { date: string; value: number }[]) => {
 
 type AccountRow = { account: AppAccount; bankName: string | null }
 type AccountSums = {
-  accountId: string
+  accountId: string | null
   balance: string
   income: string
   expense: string

@@ -49,7 +49,7 @@ const deactivate = () =>
         endDate: account.endDate,
       }),
     'Konto zostało oznaczone jako nieaktywne',
-    'Nie udało się zmienić konta'
+    'Nie udało się oznaczyć konta jako nieaktywne'
   )
 
 const remove = () =>
@@ -64,7 +64,7 @@ const remove = () =>
 <template>
   <UModal
     v-model:open="open"
-    :title="`Usuń konto '${account.name}'`"
+    :title="`Usunąć konto „${account.name}”?`"
     :dismissible="!busy"
   >
     <template #body>
@@ -89,9 +89,10 @@ const remove = () =>
               />
             </li>
           </ul>
+          <p class="text-muted">Tej operacji nie można cofnąć.</p>
           <p v-if="account.isActive" class="text-muted">
-            Konto nieaktywne znika z wyboru, a historia i salda wszystkich kont
-            zostają bez zmian.
+            Konto nieaktywne przestaje być pokazywane w aplikacji. Historia i
+            salda pozostają bez zmian.
           </p>
         </template>
         <p v-else class="text-muted">

@@ -63,6 +63,7 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetBody>(state, {
 
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
           placeholder="np. Obligacje EDO, Vanguard FTSE All-World"
@@ -71,8 +72,9 @@ const { loading, changed, onSubmit, formId } = useModalForm<AssetBody>(state, {
 
         <UiInput
           v-model="state.description"
+          :max-length="VALIDATION.DESCRIPTION_MAX_LENGTH"
           name="description"
-          label="Opis (opcjonalnie)"
+          label="Opis"
           placeholder="Krótki opis..."
           :required="false"
         />

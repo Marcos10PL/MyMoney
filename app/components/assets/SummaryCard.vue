@@ -12,7 +12,7 @@ const valuationNote = computed(() => {
   if (lastValuation === undefined) return null
   if (lastValuation === null)
     return {
-      text: 'Brak wyceny: wartość to na razie wkład, a zwrot 0',
+      text: 'Brak wyceny (wartość to tylko wkład, zwrot wynosi 0)',
       warn: true,
     }
   const days = (Date.now() - new Date(lastValuation).getTime()) / 86_400_000

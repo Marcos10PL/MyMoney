@@ -9,6 +9,7 @@ defineProps<{
   required?: boolean
   size?: TextareaProps['size']
   disabled?: boolean
+  maxLength?: number
 }>()
 
 const model = defineModel<string>()
@@ -23,6 +24,7 @@ const model = defineModel<string>()
       :rows="rows ?? 5"
       :size
       :disabled
+      :maxlength="maxLength"
     />
   </UFormField>
 </template>

@@ -20,7 +20,8 @@ const columns = createColumns<AssetYearlyPerf>(
     :columns="columns"
     :skeleton="loading"
     :skeleton-rows="2"
-    empty="Brak danych - dodaj pomiary wartości rynkowej"
+    :ui="PANEL_TABLE_UI"
+    empty="Brak wycen"
   >
     <template #gain-cell="{ row }">
       <span v-if="row.original.gain === null" class="text-muted">—</span>

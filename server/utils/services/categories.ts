@@ -41,7 +41,10 @@ export const createCategory = async (
   user: UserScope,
   body: CategoryBody
 ): Promise<Category> => {
-  await requireFreeName(user, body)
+  await Promise.all([
+    requireFreeName(user, body),
+    requireBelowLimit(user, 'categories'),
+  ])
   const [category] = await db
     .insert(categories)
     .values({ userId: user.userId, name: body.name, type: body.type })
@@ -70,7 +73,7 @@ export const updateCategory = async (
 export const deleteCategory = async (
   user: UserScope,
   id: string,
-  moveTo?: string
+  { moveTo, withTransactions }: { moveTo?: string; withTransactions: boolean }
 ) => {
   const ofCategory = user.own(transactions, eq(transactions.categoryId, id))
 
@@ -92,6 +95,8 @@ export const deleteCategory = async (
         .update(transactions)
         .set({ categoryId: moveTo })
         .where(ofCategory)
+    } else if (withTransactions) {
+      await tx.delete(transactions).where(ofCategory)
     } else {
       const [used] = await tx
         .select({ n: count() })

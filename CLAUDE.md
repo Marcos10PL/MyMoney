@@ -46,6 +46,8 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 - GET returns `satisfies APIResponse<Dto>`; POST, PUT and DELETE return `satisfies APIResponse` without data, unless a store puts the saved record in place (accounts, banks, categories): then `APIResponse<Dto>` with it.
 - PUT and DELETE don't pre-select: `update/delete ... where(user.one(table, id)).returning()`, empty result = 404.
 - Errors: `throw apiError(status, ERROR_CODES.X, params?)`; codes in `shared/utils/errors.ts`. The app turns a code into Polish with `errorMessage(e, fallback)` (`app/utils/errors.ts`); only codes the user can act on get their own sentence.
+- Creating a record calls `requireBelowLimit(user, resource)` first. Limits live in `user_limits`: the row without `user_id` holds the defaults, a user's row overrides single columns; both change without a deploy (Drizzle Studio or SQL). A new resource needs a column and a counter in `server/utils/services/limits.ts`.
+- Balances are the sum of transactions (`balanceDeltaSql`). An `adjustment` has a signed amount and stays out of income and expense; an account's opening balance is its one `isOpening` adjustment, a reconcile adds another. A trade without an account comes from outside the app: it counts in Wkład and moves no balance.
 - Joins use an explicit `db.select({...}).leftJoin(...)` (no Drizzle relations, so no `db.query.with`).
 - Types: raw rows `App*` in `shared/types/entities.ts`, response shapes in `shared/types/dto.ts`. DTOs describe the JSON: a day is `YYYY-MM-DD` (mappers call `utcDay(date)`; forms send the day, `new Date(day)` stores it), a moment an ISO string, so the app needs no casts.
 
@@ -61,7 +63,9 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 - Return is called **„Zwrot”**: the amount, then a smaller percent in `<span class="ms-1.5 text-xs">` (or `text-sm font-medium` next to large figures), no parentheses. `netClass(value)` colours it.
 - What went in is **„Wkład”** (buys minus sells; an account counts its balance). Return % = gain / (start value + net invested).
 - Amounts go through `UiAmount` (respects "hide amounts").
-- Messages are short, natural and impersonal ("Dostępne do przydziału: …", not "Masz …"). Warnings that are not the user's mistake are yellow (`text-warning`), input errors red.
+- Messages are short, natural and impersonal ("Dostępne do przydziału: …", not "Masz …"). Warnings that are not the user's mistake are yellow: a message is a `UiWarning`, a single figure `text-warning`; input errors red.
+- Wording is technical, without colloquialisms; an empty state reads "Brak …" ("Brak transakcji w tym okresie"), a missing record "Nie znaleziono …". One-line messages, placeholders and captions end without a period; text of two or more sentences keeps them.
+- Name placeholders give an example ("np. Zakupy, Transport"), descriptions "Krótki opis...", amounts "0,00", searches "Szukaj ...".
 
 **Colours**
 
@@ -75,7 +79,7 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 
 **Shared building blocks** (`app/components/ui/`)
 
-- `Table` (see Loading), `Panel` (titled card, optional "+" with `addItems` menu), `CardActions` (a card's corner buttons), `IconButton` (icon button whose `label` is its tooltip and accessible name), `ActionButton` (a row's small one, `action="edit|delete"`), `AddButton`, `RowMenu` ("⋯" menu), `InfoPopover` (optional `tooltip`), `Tiles` (picker tiles), `ChipPicker` (account / asset / category chips), `ListRow`, `EmptyState`, `ModalButtons`, `ConfirmModal`, `Input*`, `SkeletonText`, `CardSkeleton`, `GroupHeaderSkeleton`.
+- `Table` (see Loading), `Panel` (titled card, optional "+" with `addItems` menu), `CardActions` (a card's corner buttons), `IconButton` (icon button whose `label` is its tooltip and accessible name), `ActionButton` (a row's small one, `action="edit|delete"`), `AddButton`, `RowMenu` ("⋯" menu), `InfoPopover` (optional `tooltip`), `Warning` (a yellow alert), `Tiles` (picker tiles), `ChipPicker` (account / asset / category chips; `PickerField` wraps it as a form field with a "+" and a first-item tile), `ListRow`, `EmptyState`, `ModalButtons`, `ConfirmModal`, `Input*`, `SkeletonText`, `CardSkeleton`, `GroupHeaderSkeleton`.
 - Table columns: `app/utils/table-columns.ts` (`trendCell`, sortable headers, action column).
 - Modals open through `useModals()` (a fresh component per opening, so no reset watchers); forms live in `app/components/modal-form/` and submit through `useModalForm(state, { save, success, error, close })` (loading, toasts with `errorMessage`, change tracking). Dates in forms: `UiDateField` (the day as text; `quick` for Dziś / Wczoraj).
 - Page data: `usePageData(key, load, errorText)` (SSR, lazy, one error toast; the key may follow a query; a return visit shows the last data while the fresh one comes). It returns `loading` (nothing to show yet) next to `pending`. Stores fetch with their own `useRequestFetch()`. Failed calls are logged once in `app/plugins/fetch.client.ts`.

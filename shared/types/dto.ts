@@ -13,6 +13,8 @@ export type Account = Omit<
   bank: Bank | null
   balance: number
   usageCount: number
+  // the starting balance, booked as an adjustment on that day
+  opening: { amount: number; date: string } | null
 }
 
 export type AccountTransferImpact = { id: string; name: string; change: number }
@@ -37,7 +39,7 @@ export type Transaction = Omit<
   date: string
   createdAt: string
   updatedAt: string
-  account: TransactionAccount
+  account: TransactionAccount | null
   category: Pick<AppCategory, 'id' | 'name'> | null
   toAccount: TransactionAccount | null
   transaction: Pick<AppTransaction, 'id' | 'name'> | null
@@ -155,7 +157,7 @@ export type AssetPurchase = Pick<
   'id' | 'name' | 'type' | 'amount' | 'description'
 > & {
   date: string
-  account: TransactionAccount
+  account: TransactionAccount | null
 }
 
 export type AssetYearlyPerf = {
@@ -255,12 +257,14 @@ export type MonthlyCategory = {
 export type MonthlyAnalysis = {
   months: MonthlyFlow[]
   categories: MonthlyCategory[]
-  wealth: { month: string; change: number }[]
+  // adjustments: the reconciles within the change
+  wealth: { month: string; change: number; adjustments: number }[]
 }
 
 export type AnalysisMonth = MonthlyFlow & {
   saldo: number
   wealth: number
+  adjustments: number
   rate: number | null
   current: boolean
   from: string
@@ -272,6 +276,7 @@ export type AnalysisAverages = {
   expense: number
   saldo: number
   wealth: number
+  adjustments: number
   rate: number | null
 }
 

@@ -21,16 +21,30 @@ export const listSnapshots = async (
   return rows.map((row) => ({ ...row, value: toNum(row.value) }))
 }
 
-// the caller has checked the asset is the user's
+// the caller has checked the asset is the user's; a taken day is replaced
 export const upsertAssetSnapshot = async (
+  user: UserScope,
   assetId: string,
   value: number,
   date: string | undefined,
   executor: Executor
 ): Promise<void> => {
+  const day = date ?? todayIso()
+  const [taken] = await executor
+    .select({ id: assetSnapshots.id })
+    .from(assetSnapshots)
+    .where(
+      and(eq(assetSnapshots.assetId, assetId), eq(assetSnapshots.date, day))
+    )
+    .limit(1)
+  if (!taken)
+    await requireBelowLimit(user, 'snapshotsPerAsset', {
+      scopeId: assetId,
+      executor,
+    })
   await executor
     .insert(assetSnapshots)
-    .values({ assetId, value: String(value), date: date ?? todayIso() })
+    .values({ assetId, value: String(value), date: day })
     .onConflictDoUpdate({
       target: [assetSnapshots.assetId, assetSnapshots.date],
       set: { value: sql`excluded.value` },
@@ -58,7 +72,7 @@ export const addSnapshot = async (
 ) => {
   await db.transaction(async (tx) => {
     await requireAsset(user, id, tx)
-    await upsertAssetSnapshot(id, body.value, body.date, tx)
+    await upsertAssetSnapshot(user, id, body.value, body.date, tx)
     await syncAssetValue(id, tx)
   })
 }

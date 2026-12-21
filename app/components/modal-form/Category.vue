@@ -56,9 +56,10 @@ const typeTiles = [CATEGORY_TYPES.EXPENSE, CATEGORY_TYPES.INCOME].map(
       >
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
-          placeholder="Nazwa kategorii"
+          placeholder="np. Zakupy, Transport"
           autofocus
         />
 

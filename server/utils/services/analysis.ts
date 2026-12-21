@@ -35,21 +35,29 @@ export const getMonthlyAnalysis = async (
       .where(and(byUser, isIncomeOrExpense))
       .groupBy(txMonth, categories.id, categories.name, transactions.type),
     db
-      .select({ month: txMonth, delta: sql<string>`sum(${balanceDeltaSql})` })
+      .select({
+        month: txMonth,
+        delta: sql<string>`sum(${balanceDeltaSql})`,
+        adjustments: sql<string>`sum(case when ${transactions.type} = ${TRANSACTION_TYPES.ADJUSTMENT} then ${transactions.amount} else 0 end)`,
+        // a trade from outside the app brings in (or takes out) an asset
+        outside: sql<string>`sum(case when ${transactions.accountId} is null then case when ${transactions.type} = ${TRANSACTION_TYPES.INVESTMENT_BUY} then ${transactions.amount} else -${transactions.amount} end else 0 end)`,
+      })
       .from(transactions)
       .where(
         and(
           byUser,
           isNotLoan,
-          // uncategorized income/expense is the starting state, not growth
-          not(and(isIncomeOrExpense, isNull(transactions.categoryId))!)
+          // the starting state is not growth: uncategorized income/expense,
+          // an opening balance
+          not(and(isIncomeOrExpense, isNull(transactions.categoryId))!),
+          eq(transactions.isOpening, false)
         )
       )
       .groupBy(txMonth),
     snapshotRows(user),
   ])
 
-  const cashByMonth = new Map(cashRows.map((r) => [r.month, toNum(r.delta)]))
+  const cashByMonth = new Map(cashRows.map((r) => [r.month, r]))
   const snapsByMonth = groupBy(snapshots, (snap) => monthKey(snap.date))
   const invest = runningTotal()
   let invested = 0
@@ -59,9 +67,11 @@ export const getMonthlyAnalysis = async (
       const before = invested
       for (const snap of snapsByMonth.get(month) ?? [])
         invested = invest(snap.assetId, toNum(snap.value))
+      const cash = cashByMonth.get(month)
       return {
         month,
-        change: (cashByMonth.get(month) ?? 0) + invested - before,
+        change: toNum(cash?.delta) - toNum(cash?.outside) + invested - before,
+        adjustments: toNum(cash?.adjustments),
       }
     })
 

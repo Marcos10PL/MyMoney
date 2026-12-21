@@ -196,7 +196,6 @@ const segments = computed(() => {
     <UiAddTile
       v-else
       label="Dodaj pierwsze aktywo"
-      hint="obligacje, ETF, złoto, gotówka…"
       class="flex-1 min-h-40"
       @click="addAsset"
     />

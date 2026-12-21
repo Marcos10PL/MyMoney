@@ -12,17 +12,15 @@ const {
   emptyText = 'Brak wyników',
   listClass = 'max-h-72',
   disabled = false,
-  searchMin = 12,
   collapsible = false,
   loading = false,
 } = defineProps<{
   groups: ChipGroup[]
   multiple?: boolean
-  searchPlaceholder?: string
   emptyText?: string
+  searchPlaceholder?: string
   listClass?: string
   disabled?: boolean
-  searchMin?: number
   collapsible?: boolean
   loading?: boolean
 }>()
@@ -40,9 +38,7 @@ if (formField)
   )
 
 const itemCount = computed(() => sumBy(groups, (g) => g.items.length))
-const searchable = computed(
-  () => searchMin === 0 || itemCount.value > searchMin
-)
+const searchable = computed(() => itemCount.value > SEARCH_FROM)
 const showSkeleton = computed(() => loading && !itemCount.value)
 const SKELETON_WIDTHS = [
   'w-24',
@@ -127,8 +123,9 @@ const measure = () => {
     ...(listRef.value?.querySelectorAll<HTMLElement>('[data-slot="item"]') ??
       []),
   ]
-  const top = chips[0]?.offsetTop ?? 0
-  hiddenCount.value = chips.filter((c) => c.offsetTop > top + 2).length
+  const topOf = (c: HTMLElement) => c.getBoundingClientRect().top
+  const top = chips[0] ? topOf(chips[0]) : 0
+  hiddenCount.value = chips.filter((c) => topOf(c) > top + 2).length
 }
 if (collapsible) {
   let observer: ResizeObserver | undefined
@@ -161,22 +158,25 @@ const cardUi = computed(() => {
 </script>
 
 <template>
-  <div :class="hasError && 'border-error!'">
+  <div class="flex flex-col" :class="hasError && 'border-error!'">
     <UInput
       v-if="searchable"
       v-model="search"
+      :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
       icon="i-lucide-search"
       :placeholder="searchPlaceholder"
       :disabled="disabled || showSkeleton"
       size="lg"
       class="w-full mb-3"
     />
-    <p
-      v-if="!showSkeleton && !visibleGroups.length"
-      class="text-sm text-dimmed text-center py-2"
-    >
-      {{ search.trim() ? 'Brak wyników' : emptyText }}
-    </p>
+    <template v-if="!showSkeleton && !visibleGroups.length">
+      <slot v-if="!itemCount" name="empty">
+        <p class="text-sm text-dimmed text-center py-2 my-auto">
+          {{ emptyText }}
+        </p>
+      </slot>
+      <p v-else class="text-sm text-dimmed text-center py-2">Brak wyników</p>
+    </template>
     <div v-else class="flex items-start gap-2">
       <div
         ref="list"

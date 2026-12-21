@@ -66,9 +66,8 @@ const editPortfolio = async () =>
   portfolio.value && after(await openPortfolio({ row: portfolio.value }))
 const deletePortfolio = () =>
   confirmDelete({
-    title: `Usuń portfel '${portfolio.value?.name}'.`,
-    description:
-      'Usunięte zostaną jego grupy. Konta i aktywa zostają. Tej operacji nie można cofnąć.',
+    title: `Usunąć portfel „${portfolio.value?.name}”?`,
+    description: 'Tej operacji nie można cofnąć.',
     success: 'Portfel został usunięty',
     error: 'Nie udało się usunąć portfela',
     url: base,
@@ -84,7 +83,7 @@ const editGroup = async (s: PortfolioSection) =>
   after(await openPortfolioSection({ portfolioId: id, row: s }))
 const deleteGroup = (s: PortfolioSection) =>
   confirmDelete({
-    title: `Usuń grupę '${sectionName(s)}'.`,
+    title: `Usunąć grupę „${sectionName(s)}”?`,
     description:
       'Konta i aktywa z tej grupy zostają, znikną tylko z portfela. Tej operacji nie można cofnąć.',
     success: 'Grupa została usunięta',
@@ -117,10 +116,10 @@ const addMenu = [
 ]
 const removeItem = (i: PortfolioItem) =>
   confirmDelete({
-    title: `Usuń '${i.holding.name}' z portfela.`,
+    title: `Usunąć „${i.holding.name}” z portfela?`,
     description: `${i.holding.kind === HOLDING_KINDS.ASSET ? 'Aktywo' : 'Konto'} zostaje, zniknie tylko z portfela.`,
-    success: 'Usunięto z portfela',
-    error: 'Nie udało się usunąć z portfela',
+    success: 'Pozycja została usunięta',
+    error: 'Nie udało się usunąć pozycji',
     url: `${base}/items/${i.id}`,
     then: refresh,
   })
@@ -180,7 +179,7 @@ const removeItem = (i: PortfolioItem) =>
     </SubHeader>
 
     <UiEmptyState v-if="!loading && !portfolio">
-      Nie ma takiego portfela.
+      Nie znaleziono portfela
     </UiEmptyState>
 
     <div v-else class="space-y-6">
@@ -255,14 +254,10 @@ const removeItem = (i: PortfolioItem) =>
         add-label="Dodaj do portfela"
         :add-items="addMenu"
       >
-        <UAlert
-          v-if="targetsSum !== null"
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-triangle-alert"
-          class="mb-3"
-          title="Cele nie sumują się do 100%. Wyniki symulatora wpłaty będą niedokładne."
-        />
+        <UiWarning v-if="targetsSum !== null" class="mb-3">
+          Cele nie sumują się do 100%. Wyniki symulatora wpłaty będą
+          niedokładne.
+        </UiWarning>
         <PortfoliosSectionsTable
           v-if="loading || portfolio?.sections.length"
           :sections="portfolio?.sections ?? []"
@@ -276,7 +271,6 @@ const removeItem = (i: PortfolioItem) =>
         <UiAddTile
           v-else
           label="Dodaj pierwsze konto lub aktywo"
-          hint="z docelowym udziałem; kilka rzeczy z jednym celem połączysz w grupę"
           class="w-full min-h-32"
           @click="addItem()"
         />

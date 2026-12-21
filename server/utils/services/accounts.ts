@@ -1,8 +1,8 @@
-import { and, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '~~/server/db/conn'
 import { accounts, banks, transactions } from '~~/server/db/schema'
-import type { AccountBody } from '#shared/schemas'
+import type { AccountBody, ReconcileBody } from '#shared/schemas'
 
 export const computeAccountBalances = async (
   user: UserScope
@@ -19,8 +19,76 @@ export const computeAccountBalances = async (
   return Object.fromEntries(rows.map((r) => [r.accountId, toNum(r.balance)]))
 }
 
+export const openingOf = (user: UserScope, accountId: string) =>
+  user.own(
+    transactions,
+    eq(transactions.accountId, accountId),
+    eq(transactions.isOpening, true)
+  )
+
+const listOpenings = async (
+  user: UserScope,
+  executor: Executor = db,
+  accountId?: string
+) => {
+  const rows = await executor
+    .select({
+      accountId: transactions.accountId,
+      amount: transactions.amount,
+      date: transactions.date,
+    })
+    .from(transactions)
+    .where(
+      accountId
+        ? openingOf(user, accountId)
+        : user.own(transactions, eq(transactions.isOpening, true))
+    )
+  return new Map(
+    rows.map((r) => [
+      r.accountId,
+      { amount: toNum(r.amount), date: utcDay(r.date) },
+    ])
+  )
+}
+
+// an account's reconciles; one stands per day, the last one made
+const reconciles = (
+  user: UserScope,
+  accountId: string,
+  ...more: (SQL | undefined)[]
+) =>
+  user.own(
+    transactions,
+    eq(transactions.accountId, accountId),
+    eq(transactions.type, TRANSACTION_TYPES.ADJUSTMENT),
+    eq(transactions.isOpening, false),
+    ...more
+  )
+
+const onDay = (day: string) => eq(transactions.date, new Date(day))
+
+// at the end of the day; without one, everything booked
+const accountBalance = async (
+  user: UserScope,
+  id: string,
+  day?: string,
+  executor: Executor = db
+) => {
+  const [row] = await executor
+    .select({ balance: sql<string>`sum(${balanceDeltaSql})` })
+    .from(transactions)
+    .where(
+      user.own(
+        transactions,
+        eq(transactions.accountId, id),
+        day ? lte(transactions.date, new Date(day)) : undefined
+      )
+    )
+  return toNum(row?.balance)
+}
+
 export const listAccounts = async (user: UserScope): Promise<Account[]> => {
-  const [result, balances, usage] = await Promise.all([
+  const [result, balances, usage, openings] = await Promise.all([
     db
       .select()
       .from(accounts)
@@ -29,16 +97,67 @@ export const listAccounts = async (user: UserScope): Promise<Account[]> => {
       .orderBy(accounts.createdAt),
     computeAccountBalances(user),
     countAccountUsage(user),
+    listOpenings(user),
   ])
 
   return result.map(({ accounts, banks }) =>
-    mapAccountToDTO(
-      accounts,
-      banks,
-      balances[accounts.id] ?? 0,
-      usage[accounts.id] ?? 0
-    )
+    mapAccountToDTO(accounts, banks, {
+      balance: balances[accounts.id] ?? 0,
+      usageCount: usage[accounts.id] ?? 0,
+      opening: openings.get(accounts.id) ?? null,
+    })
   )
+}
+
+const OPENING_NAME = 'Saldo początkowe'
+
+// undefined leaves it; 0 or null drops it; else one row, moved in place
+const saveOpening = async (
+  user: UserScope,
+  accountId: string,
+  body: AccountBody,
+  executor: Executor
+) => {
+  if (body.openingBalance === undefined) return
+  if (!body.openingBalance) {
+    await executor.delete(transactions).where(openingOf(user, accountId))
+    return
+  }
+  const fields = {
+    amount: String(body.openingBalance),
+    date: new Date(body.openingDate ?? todayIso()),
+  }
+  const [moved] = await executor
+    .update(transactions)
+    .set(fields)
+    .where(openingOf(user, accountId))
+    .returning({ id: transactions.id })
+  if (!moved)
+    await executor.insert(transactions).values({
+      userId: user.userId,
+      accountId,
+      name: OPENING_NAME,
+      type: TRANSACTION_TYPES.ADJUSTMENT,
+      isOpening: true,
+      ...fields,
+    })
+}
+
+// the saved account as the list shows it: the opening moves its balance
+const savedAccount = async (
+  user: UserScope,
+  account: AppAccount,
+  bank: AppBank | null,
+  executor: Executor
+) => {
+  const [balance, openings] = await Promise.all([
+    accountBalance(user, account.id, undefined, executor),
+    listOpenings(user, executor, account.id),
+  ])
+  return mapAccountToDTO(account, bank, {
+    balance,
+    opening: openings.get(account.id) ?? null,
+  })
 }
 
 const accountFields = (body: AccountBody) => ({
@@ -63,12 +182,16 @@ export const createAccount = async (
   body: AccountBody
 ): Promise<Account> => {
   const bank = await ownBank(user, body.bankId)
-  const [account] = await db
-    .insert(accounts)
-    .values({ userId: user.userId, ...accountFields(body) })
-    .returning()
-  if (!account) throw apiError(500, ERROR_CODES.SAVE_FAILED)
-  return mapAccountToDTO(account, bank)
+  return db.transaction(async (tx) => {
+    await requireBelowLimit(user, 'accounts', { executor: tx })
+    const [account] = await tx
+      .insert(accounts)
+      .values({ userId: user.userId, ...accountFields(body) })
+      .returning()
+    if (!account) throw apiError(500, ERROR_CODES.SAVE_FAILED)
+    await saveOpening(user, account.id, body, tx)
+    return savedAccount(user, account, bank, tx)
+  })
 }
 
 export const updateAccount = async (
@@ -77,13 +200,84 @@ export const updateAccount = async (
   body: AccountBody
 ): Promise<Account> => {
   const bank = await ownBank(user, body.bankId)
-  const [account] = await db
-    .update(accounts)
-    .set(accountFields(body))
-    .where(user.one(accounts, id))
-    .returning()
-  if (!account) throw apiError(404, ERROR_CODES.ACCOUNT_NOT_FOUND)
-  return mapAccountToDTO(account, bank)
+  return db.transaction(async (tx) => {
+    const [account] = await tx
+      .update(accounts)
+      .set(accountFields(body))
+      .where(user.one(accounts, id))
+      .returning()
+    if (!account) throw apiError(404, ERROR_CODES.ACCOUNT_NOT_FOUND)
+    await saveOpening(user, id, body, tx)
+    return savedAccount(user, account, bank, tx)
+  })
+}
+
+// balance: what a reconcile starts from, without the day's reconciles and
+// the one it replaces; reconciled: with them, the real balance last entered
+export const accountBalanceOn = async (
+  user: UserScope,
+  id: string,
+  query: { date: string; exclude?: string }
+) => {
+  const replaced = or(
+    reconciles(user, id, onDay(query.date)),
+    query.exclude ? eq(transactions.id, query.exclude) : undefined
+  )!
+  const [[row]] = await Promise.all([
+    db
+      .select({
+        balance: sql<string>`sum(${balanceDeltaSql}) filter (where not (${replaced}))`,
+        reconciled: sql<string>`sum(${balanceDeltaSql})`,
+      })
+      .from(transactions)
+      .where(
+        user.own(
+          transactions,
+          eq(transactions.accountId, id),
+          lte(transactions.date, new Date(query.date))
+        )
+      ),
+    user.requireOwned({ accounts: [id] }),
+  ])
+  return { balance: toNum(row?.balance), reconciled: toNum(row?.reconciled) }
+}
+
+// books the difference to the real balance (none when it matches), in
+// place of the reconcile being changed and of the day's other reconciles
+export const reconcileAccount = async (
+  user: UserScope,
+  id: string,
+  body: ReconcileBody
+) => {
+  await db.transaction(async (tx) => {
+    await user.requireOwned({ accounts: [id] }, tx)
+    const replaced = await tx
+      .delete(transactions)
+      .where(
+        or(
+          reconciles(user, id, onDay(body.date)),
+          body.replaceId
+            ? reconciles(user, id, eq(transactions.id, body.replaceId))
+            : undefined
+        )
+      )
+      .returning({ id: transactions.id })
+    if (body.replaceId && !replaced.some((r) => r.id === body.replaceId))
+      throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+
+    const difference = roundTo(
+      body.balance - (await accountBalance(user, id, body.date, tx))
+    )
+    if (!difference) return
+    await tx.insert(transactions).values({
+      userId: user.userId,
+      accountId: id,
+      name: 'Wyrównanie salda',
+      type: TRANSACTION_TYPES.ADJUSTMENT,
+      amount: String(difference),
+      date: new Date(body.date),
+    })
+  })
 }
 
 const ownSide = alias(transactions, 'own_side')

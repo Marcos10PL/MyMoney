@@ -26,8 +26,10 @@ const { loading, changed, onSubmit, formId } =
         method: row ? 'PUT' : 'POST',
         body,
       }),
-    success: row ? 'Grupa została zapisana' : 'Grupa została dodana',
-    error: row ? 'Nie udało się zapisać grupy' : 'Nie udało się dodać grupy',
+    success: row ? 'Grupa została zaktualizowana' : 'Grupa została dodana',
+    error: row
+      ? 'Nie udało się zaktualizować grupy'
+      : 'Nie udało się dodać grupy',
     close: () => emit('close', true),
   })
 
@@ -54,6 +56,7 @@ const percentFormat = {
       >
         <UiInput
           v-model="state.name"
+          :max-length="VALIDATION.NAME_MAX_LENGTH"
           name="name"
           label="Nazwa"
           placeholder="np. Akcje, Obligacje, Poduszka"
@@ -73,7 +76,7 @@ const percentFormat = {
           <UiInputNumber
             v-model="state.maxDeviation"
             name="maxDeviation"
-            label="Max. odchylenie (pp)"
+            label="Maks. odchylenie (p.p.)"
             :required="false"
             :min="0"
             :max="100"
@@ -83,8 +86,7 @@ const percentFormat = {
         </div>
         <p v-if="!row" class="flex gap-2 text-sm text-muted">
           <UIcon name="i-lucide-info" class="size-4 shrink-0 mt-0.5" />
-          Po dodaniu kliknij grupę w tabeli składu, żeby dodać do niej konta i
-          aktywa.
+          Dodawanie kont i aktywów odbywa się z poziomu tabeli składu portfela.
         </p>
       </UForm>
     </template>

@@ -28,9 +28,8 @@ const editPortfolio = async (p: PortfolioListItem) => {
 }
 const deletePortfolio = (p: PortfolioListItem) =>
   confirmDelete({
-    title: `Usuń portfel '${p.name}'.`,
-    description:
-      'Usunięte zostaną jego grupy. Konta i aktywa zostają. Tej operacji nie można cofnąć.',
+    title: `Usunąć portfel „${p.name}”?`,
+    description: 'Tej operacji nie można cofnąć.',
     success: 'Portfel został usunięty',
     error: 'Nie udało się usunąć portfela',
     url: `/api/investments/portfolios/${p.id}`,
@@ -118,7 +117,6 @@ const deletePortfolio = (p: PortfolioListItem) =>
     <UiAddTile
       v-else-if="!portfolios.length"
       label="Dodaj pierwszy portfel"
-      hint="Konta i aktywa z docelowym udziałem, kilka z jednym celem w grupie"
       class="w-full min-h-40"
       @click="addPortfolio"
     />

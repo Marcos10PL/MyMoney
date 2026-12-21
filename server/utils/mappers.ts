@@ -39,8 +39,11 @@ export const mapPortfolioToDTO = (
 export const mapAccountToDTO = (
   account: AppAccount,
   bank: AppBank | null,
-  balance = 0,
-  usageCount = 0
+  {
+    balance = 0,
+    usageCount = 0,
+    opening = null,
+  }: Partial<Pick<Account, 'balance' | 'usageCount' | 'opening'>> = {}
 ): Account => {
   return {
     id: account.id,
@@ -57,6 +60,7 @@ export const mapAccountToDTO = (
     isActive: account.isActive,
     balance,
     usageCount,
+    opening,
   }
 }
 
@@ -84,7 +88,7 @@ export const mapBankToDTO = (bank: AppBank): Bank => {
 
 export const mapTransactionToDTO = (
   tx: AppTransaction,
-  account: AppAccount,
+  account: AppAccount | null,
   category: AppCategory | null,
   toAccount: AppAccount | null,
   transaction: AppTransaction | null,
@@ -98,12 +102,13 @@ export const mapTransactionToDTO = (
     description: tx.description,
     name: tx.name,
     counterparty: tx.counterparty,
+    isOpening: tx.isOpening,
 
     date: utcDay(tx.date),
     updatedAt: tx.updatedAt.toISOString(),
     createdAt: tx.createdAt.toISOString(),
 
-    account: {
+    account: account && {
       id: account.id,
       name: account.name,
       bankName: accountBanks.account?.name ?? null,

@@ -187,6 +187,10 @@ export const addItem = async (
     checkPortfolioItem(user, portfolioId, body),
   ])
   await db.transaction(async (tx) => {
+    await requireBelowLimit(user, 'itemsPerPortfolio', {
+      scopeId: portfolioId,
+      executor: tx,
+    })
     const sectionId = await placeItem(tx, portfolioId, body)
     await tx.insert(portfolioItems).values({
       sectionId,

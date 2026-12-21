@@ -44,11 +44,12 @@ export const useCategoriesStore = defineStore('categories', () => {
       }
   }
 
-  const deleteCategory = async (id: string, moveTo?: string) => {
-    await $fetch(`/api/categories/${id}`, {
-      method: 'DELETE',
-      query: moveTo ? { moveTo } : undefined,
-    })
+  const deleteCategory = async (
+    id: string,
+    query: { moveTo?: string; withTransactions?: boolean } = {}
+  ) => {
+    const { moveTo } = query
+    await $fetch(`/api/categories/${id}`, { method: 'DELETE', query })
     categories.value = categories.value.filter((c) => c.id !== id)
     if (moveTo) await fetchCategories({ force: true })
   }

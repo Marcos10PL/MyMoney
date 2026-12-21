@@ -92,6 +92,20 @@
       "when": 1797772087770,
       "tag": "0012_accounts_portfolio_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797876228885,
+      "tag": "0013_balance_adjustments",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797879240653,
+      "tag": "0014_user_limits",
+      "breakpoints": true
     }
   ]
 }

@@ -28,7 +28,7 @@ const rate = computed(() => savingsRate(income, expense))
 const stats = computed(() => [
   { label: 'Liczba transakcji', value: String(total) },
   {
-    label: 'Śr. wydatki dziennie',
+    label: 'Śr. wydatki / dzień',
     amount: days.value ? expense / days.value : null,
   },
   {

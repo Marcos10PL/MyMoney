@@ -13,6 +13,11 @@ const COLORS = {
   expense: '#e06a7a',
   saldo: '#8b5cf6',
 }
+const LEGEND = [
+  { label: 'Przychody', color: COLORS.income },
+  { label: 'Wydatki', color: COLORS.expense },
+  { label: 'Saldo', color: COLORS.saldo },
+]
 
 type Step = 'month' | 'quarter' | 'year'
 const step = computed<Step>(() =>
@@ -56,6 +61,7 @@ type Bucket = {
   income: number
   expense: number
   saldo: number
+  adjustments: number
   count: number
   current: boolean
 }
@@ -73,6 +79,7 @@ const buckets = computed<Bucket[]>(() => {
         income: 0,
         expense: 0,
         saldo: 0,
+        adjustments: 0,
         count: 0,
         current: false,
       }
@@ -81,6 +88,7 @@ const buckets = computed<Bucket[]>(() => {
     b.income += m.income
     b.expense += m.expense
     b.saldo += m.saldo
+    b.adjustments += m.adjustments
     b.count++
     b.current ||= m.current
   }
@@ -97,6 +105,10 @@ const tipRow = (color: string, label: string, value: number) =>
   `<div style="display:flex;align-items:center;gap:6px;justify-content:space-between">` +
   `<span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:2px;background:${color}"></span>${label}</span>` +
   `<strong style="display:inline">${money(value)}</strong></div>`
+
+const tipFoot = (label: string, text: string) =>
+  `<div style="border-top:1px solid var(--ui-border);padding-top:4px;display:flex;justify-content:space-between;gap:6px">` +
+  `<span>${label}</span><strong style="display:inline">${text}</strong></div>`
 
 const chartOptions = computed<ApexOptions>(() => ({
   ...baseOptions('line', true),
@@ -140,18 +152,11 @@ const chartOptions = computed<ApexOptions>(() => ({
       formatter: (v: number) => formatCompact(v),
     },
   },
+  // the legend sits below the chart, as on the other charts
+  legend: { show: false },
   // saldo below zero: the zero line makes the dip readable
   annotations: {
     yaxis: [{ y: 0, borderColor: palette.value.cross, strokeDashArray: 0 }],
-  },
-  legend: {
-    show: true,
-    position: 'top',
-    horizontalAlign: 'left',
-    fontSize: '12px',
-    labels: { colors: palette.value.label },
-    markers: { size: 5, offsetX: -2 },
-    itemMargin: { horizontal: 8 },
   },
   tooltip: {
     shared: true,
@@ -164,8 +169,14 @@ const chartOptions = computed<ApexOptions>(() => ({
       const perMonth =
         step.value === 'month'
           ? ''
-          : `<div style="border-top:1px solid var(--ui-border);padding-top:4px;display:flex;justify-content:space-between;gap:6px">` +
-            `<span>Śr. saldo / mies. (${b.count} mies.)</span><strong style="display:inline">${money(b.saldo / b.count)}</strong></div>`
+          : tipFoot(
+              `Śr. saldo / mies. (${b.count} mies.)`,
+              money(b.saldo / b.count)
+            )
+      // not a flow, so no bar: only noted, where there is one
+      const adjustments = roundTo(b.adjustments)
+        ? tipFoot('Korekty', plusSign(b.adjustments) + money(b.adjustments))
+        : ''
       return (
         `<div class="mm-chart-tip" style="min-width:200px;display:flex;flex-direction:column;gap:4px">` +
         `<div>${b.long}${b.current ? ' (w trakcie)' : ''}</div>` +
@@ -173,6 +184,7 @@ const chartOptions = computed<ApexOptions>(() => ({
         tipRow(COLORS.expense, 'Wydatki', b.expense) +
         tipRow(COLORS.saldo, 'Saldo', b.saldo) +
         perMonth +
+        adjustments +
         `</div>`
       )
     },
@@ -197,5 +209,16 @@ const chartOptions = computed<ApexOptions>(() => ({
         </template>
       </ClientOnly>
     </div>
+
+    <ul class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-caption text-muted">
+      <li
+        v-for="item in LEGEND"
+        :key="item.label"
+        class="flex items-center gap-1.5"
+      >
+        <span class="size-2 rounded-full" :style="{ background: item.color }" />
+        {{ item.label }}
+      </li>
+    </ul>
   </UiPanel>
 </template>
