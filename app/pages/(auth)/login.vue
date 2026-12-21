@@ -50,31 +50,33 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
 </script>
 
 <template>
-  <UForm
-    :schema="loginSchema"
-    :state="state"
-    class="space-y-4 w-full *:min-w-full"
-    :disabled="loading"
-    @submit="onSubmit"
-  >
+  <div>
     <h1 class="sr-only">Logowanie</h1>
-    <UiInput
-      v-model="state.login"
-      :max-length="VALIDATION.LOGIN_MAX_LENGTH"
-      name="login"
-      placeholder="Login"
-      autocomplete="username"
-    />
+    <UForm
+      :schema="loginSchema"
+      :state="state"
+      class="space-y-4 w-full *:min-w-full"
+      :disabled="loading"
+      @submit="onSubmit"
+    >
+      <UiInput
+        v-model="state.login"
+        :max-length="VALIDATION.LOGIN_MAX_LENGTH"
+        name="login"
+        placeholder="Login"
+        autocomplete="username"
+      />
 
-    <UiInput
-      v-model="state.password"
-      :max-length="VALIDATION.PASSWORD_MAX_LENGTH"
-      name="password"
-      type="password"
-      placeholder="Hasło"
-      autocomplete="current-password"
-    />
+      <UiInput
+        v-model="state.password"
+        :max-length="VALIDATION.PASSWORD_MAX_LENGTH"
+        name="password"
+        type="password"
+        placeholder="Hasło"
+        autocomplete="current-password"
+      />
 
-    <UButton type="submit" :loading="loading" block> Zaloguj się </UButton>
-  </UForm>
+      <UButton type="submit" :loading="loading" block> Zaloguj się </UButton>
+    </UForm>
+  </div>
 </template>

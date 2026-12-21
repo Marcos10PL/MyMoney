@@ -30,7 +30,7 @@
   /* a form field's edge: 3:1 against the card */
   --mm-field-border: #8c8fb6;
 
-  --ui-text-dimmed: #6b6e93;
+  --ui-text-dimmed: #66698e;
   --ui-text-muted: #5f6488;
   --ui-text-toned: #3e4a5e;
   --ui-text: #1f2937;
@@ -45,7 +45,7 @@
   --mm-inset-hover: #f4ebff;
   --mm-violet: #8b5cf6;
   --mm-violet-light: #7c3aed;
-  --mm-cyan: #0891b2;
+  --mm-cyan: #0e7490;
   --mm-gain: #007f45;
   --mm-loss: #cf163f;
   --mm-net-pos: #337a5a;
