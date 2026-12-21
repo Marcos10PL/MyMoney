@@ -1,0 +1,10 @@
+# throwaway Postgres for tests, data in memory
+services:
+  test-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - '54390:5432'
+    tmpfs:
+      - /var/lib/postgresql

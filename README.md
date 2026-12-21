@@ -29,6 +29,7 @@ A personal finance app for tracking bank accounts, transactions, loans and inves
 - [API Reference](#api-reference)
 - [MCP Server](#mcp-server)
 - [Per-user Limits](#per-user-limits)
+- [Testing](#testing)
 - [Code Quality and CI](#code-quality-and-ci)
 - [Troubleshooting](#troubleshooting)
 
@@ -147,6 +148,10 @@ Keep separate databases for development and production. `pnpm db:migrate` runs a
 | `pnpm typecheck`               | `nuxt typecheck` (vue-tsc)                         |
 | `pnpm format`                  | Prettier, writing changes                          |
 | `pnpm format:check`            | Prettier, check only (used in CI)                  |
+| `pnpm test`                    | Unit and API tests (API tests need `pnpm test:db`) |
+| `pnpm test:unit`               | Unit tests only, no database                       |
+| `pnpm test:db`                 | Start the test Postgres in Docker                  |
+| `pnpm test:e2e`                | Browser tests (Playwright; needs `pnpm test:db`)   |
 | `pnpm db:generate`             | Generate an SQL migration from `server/db/schema/` |
 | `pnpm db:migrate`              | Apply pending migrations                           |
 | `pnpm db:studio`               | Open Drizzle Studio, a database GUI                |
@@ -263,7 +268,7 @@ No balance is stored. An account's balance is the sum of its transactions, compu
 **Adjustments** have a signed amount and no category, and stay out of income and expense:
 
 - **Opening balance**: the account's one adjustment with `isOpening = true` (a partial unique index allows one per account). It is set from the account form (amount and date). When a transaction is dated before it, the form offers to move the opening to that day.
-- **Reconcile** takes the real balance on a day and stores the difference from the booked balance as an adjustment. A partial unique index allows one per account per day, so a new reconcile on the same day replaces the old one. The stated balance holds: a transaction added, changed or deleted on or before that day changes the reconcile's amount instead (it stays at 0 as a confirmed balance).
+- **Reconcile** takes the real balance on a day and stores the difference from the booked balance as an adjustment. A partial unique index allows one per account per day, so a new reconcile on the same day replaces the old one. The stated balance holds: a transaction added, changed or deleted before that day changes the reconcile's amount instead (it stays at 0 as a confirmed balance); one on the same day moves the balance.
 
 **Trades from outside the app** (`investment_buy` / `investment_sell` with no account) record investments paid for elsewhere. They change the asset's cost and net invested, but no balance.
 
@@ -540,10 +545,49 @@ An empty column means "use the default"; a resource with no value at all has no 
 
 ---
 
+## Testing
+
+Tests run on [Vitest](https://vitest.dev) in two projects:
+
+- **unit** (`test/unit`): helpers from `shared/utils` and the request schemas. No database.
+- **api** (`test/api`): the real app on a real Postgres. Before the tests, a global setup recreates the database `mymoney_test`, runs every migration from zero, builds the app and starts it. Tests call the endpoints over HTTP, and each one creates its own user, so they don't depend on each other.
+
+```bash
+pnpm test:db   # Postgres 18 in Docker, port 54390, data in memory
+pnpm test      # builds the app, then runs both projects
+pnpm test:unit # unit tests only
+```
+
+| Variable            | Default                                                   | Description                                               |
+| ------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
+| `TEST_DATABASE_URL` | `postgresql://postgres:postgres@localhost:54390/postgres` | Server the tests create databases on; must be `localhost` |
+| `TEST_SKIP_BUILD`   | unset                                                     | Reuse `.output` instead of building (CI builds first)     |
+
+The tests drop and create databases, so the setup refuses any host other than `localhost` or `127.0.0.1`. The server under test runs from `.output` with its own `DATABASE_URL`, so it never reads the project's `.env`.
+
+The API tests cover access, balances, transfers, categories, the opening balance, reconciles that keep their day's balance, loans and debtors, assets and valuations, portfolio allocations and drift, monthly analysis, search, preferences, limits and MCP. Two of them enumerate their cases, so they need no upkeep:
+
+- **isolation** reads every route with an id from `server/api` and checks that another user gets 404 and changes nothing;
+- **migrations** reads the drizzle journal and, for every earlier migration, takes a fresh database to it and then to the latest in one run, as a deploy does.
+
+### Browser tests
+
+[Playwright](https://playwright.dev) (`test/e2e`) clicks through the most important flows in Chromium: logging in (a wrong password first), adding an account with an opening balance, booking an expense, reconciling the balance and putting the account into a portfolio. A global setup starts the app on its own database `mymoney_e2e` (port 3124) with one user; the `login` project logs in once and the other tests reuse its session. The flows run in order on the same data.
+
+```bash
+npx playwright install chromium  # once
+pnpm test:e2e                    # headless
+pnpm test:e2e --ui               # watch each step, with the page and the DOM at every action
+pnpm test:e2e --headed           # a visible browser
+npx playwright show-report       # last report; a failure keeps a trace and a screenshot
+```
+
+---
+
 ## Code Quality and CI
 
 - **Pre-commit**: Husky + lint-staged run `eslint --fix` and `prettier --write` on staged files.
-- **CI** (`.github/workflows/ci.yml`, on pushes to `master` and on pull requests): `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`.
+- **CI** (`.github/workflows/ci.yml`, on pushes to `master` and on pull requests): `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, then `pnpm test` and `pnpm test:e2e` against a Postgres service container (a failed e2e run uploads its report).
 - **Schema changes**: edit `server/db/schema/*.ts`, run `pnpm db:generate`, review the generated SQL, then `pnpm db:migrate`. Generated migrations are not formatted.
 
 ---

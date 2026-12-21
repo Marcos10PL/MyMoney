@@ -22,17 +22,16 @@ const ending = computed(() => {
 </script>
 
 <template>
+  <!-- the name is the card's button, stretched over it; actions sit above -->
   <div
-    role="button"
-    tabindex="0"
-    class="group flex flex-col gap-3 rounded-xl border bg-muted cursor-pointer transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    role="group"
+    :aria-label="account.name"
+    class="group relative flex flex-col gap-3 rounded-xl border bg-muted cursor-pointer transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
     :class="
       account.isActive
         ? 'p-4 border-default'
         : 'p-3.75 opacity-80 border-2 border-dashed border-accented'
     "
-    @click="emit('edit')"
-    @keydown.enter.self="emit('edit')"
   >
     <div class="flex items-start gap-3">
       <span
@@ -42,9 +41,14 @@ const ending = computed(() => {
         <UIcon :name="ACCOUNT_TYPE_VISUALS[account.type].icon" class="size-4" />
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-sm font-medium text-highlighted truncate">
+        <button
+          type="button"
+          data-open
+          class="block max-w-full text-start text-sm font-medium text-highlighted truncate outline-none cursor-pointer after:absolute after:inset-0 after:rounded-xl"
+          @click="emit('edit')"
+        >
           {{ account.name }}
-        </p>
+        </button>
         <p class="text-caption text-muted truncate">
           {{
             showBank
@@ -57,7 +61,7 @@ const ending = computed(() => {
           </template>
         </p>
       </div>
-      <UiCardActions>
+      <UiCardActions class="relative">
         <UiActionButton
           icon="i-lucide-list"
           label="Transakcje"

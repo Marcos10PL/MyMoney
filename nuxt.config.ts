@@ -28,6 +28,12 @@ export default defineNuxtConfig({
     },
   },
 
+  // typecheck the tests too
+  typescript: {
+    sharedTsConfig: { include: ['../test/**/*'] },
+    nodeTsConfig: { include: ['../vitest.config.ts'] },
+  },
+
   eslint: {
     config: {
       stylistic: {

@@ -19,9 +19,10 @@ Nuxt 4, Nuxt UI v4, Tailwind 4, Pinia, ApexCharts, Drizzle ORM on Postgres (Neon
 - `pnpm dev`, `pnpm build`
 - `pnpm lint`, `pnpm typecheck`, `pnpm format` / `pnpm format:check`
 - `pnpm db:generate` (SQL migration from the schema), `pnpm db:migrate`, `pnpm db:studio`
-- A pre-commit hook (Husky + lint-staged) runs `eslint --fix` and `prettier --write` on staged files. CI runs format check, lint, typecheck and build.
+- `pnpm test:db` (Postgres in Docker, port 54390), then `pnpm test`: unit tests (`test/unit`) and API tests (`test/api`) that build the app, migrate a fresh database from zero and call the endpoints. Each API test makes its own user. `pnpm test:unit` needs no database. `pnpm test:e2e`: Playwright clicks through the main flows (`test/e2e`, one user, tests in order); select by role and visible text.
+- A pre-commit hook (Husky + lint-staged) runs `eslint --fix` and `prettier --write` on staged files. CI runs format check, lint, typecheck, build and tests.
 
-After a change: `npx prettier --write <files>`, `npx eslint <files>`, `npx nuxi typecheck`.
+After a change: `npx prettier --write <files>`, `npx eslint <files>`, `npx nuxi typecheck`, and `pnpm test` when server logic changed (a new rule gets a test in `test/api`).
 
 ## Database safety
 
@@ -47,7 +48,7 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 - PUT and DELETE don't pre-select: `update/delete ... where(user.one(table, id)).returning()`, empty result = 404.
 - Errors: `throw apiError(status, ERROR_CODES.X, params?)`; codes in `shared/utils/errors.ts`. The app turns a code into Polish with `errorMessage(e, fallback)` (`app/utils/errors.ts`); only codes the user can act on get their own sentence.
 - Creating a record calls `requireBelowLimit(user, resource)` first. Limits live in `user_limits`: the row without `user_id` holds the defaults, a user's row overrides single columns; both change without a deploy (Drizzle Studio or SQL). A new resource needs a column and a counter in `server/utils/services/limits.ts`.
-- Balances are the sum of transactions (`balanceDeltaSql`). An `adjustment` has a signed amount and stays out of income and expense; an account's opening balance is its one `isOpening` adjustment, a reconcile adds another (0 too) and keeps its day's balance: whatever changes transactions on or before that day wraps the change in `keepReconciles`. A trade without an account comes from outside the app: it counts in Wkład and moves no balance.
+- Balances are the sum of transactions (`balanceDeltaSql`). An `adjustment` has a signed amount and stays out of income and expense; an account's opening balance is its one `isOpening` adjustment, a reconcile adds another (0 too) and keeps its day's balance: whatever changes transactions before that day wraps the change in `keepReconciles` (the same day counts as after it). A trade without an account comes from outside the app: it counts in Wkład and moves no balance.
 - Joins use an explicit `db.select({...}).leftJoin(...)` (no Drizzle relations, so no `db.query.with`).
 - Types: raw rows `App*` in `shared/types/entities.ts`, response shapes in `shared/types/dto.ts`. DTOs describe the JSON: a day is `YYYY-MM-DD` (mappers call `utcDay(date)`; forms send the day, `new Date(day)` stores it; a check keeps `transactions.date` at UTC midnight), a moment an ISO string, so the app needs no casts.
 

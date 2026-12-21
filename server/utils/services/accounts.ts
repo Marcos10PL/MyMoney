@@ -2,7 +2,7 @@ import {
   and,
   asc,
   eq,
-  gte,
+  gt,
   inArray,
   lte,
   ne,
@@ -100,7 +100,7 @@ const accountBalance = async (
 
 type BalancePoint = { accountId: string | null; date: Date }
 
-// a reconcile's balance holds: changes on or before its day move its amount
+// changes before a reconcile's day move its amount; same-day ones move the balance
 export const keepReconciles = async (
   user: UserScope,
   executor: Executor,
@@ -140,7 +140,7 @@ export const keepReconciles = async (
         amount: transactions.amount,
       })
       .from(transactions)
-      .where(reconciles(user, accountId, gte(transactions.date, day)))
+      .where(reconciles(user, accountId, gt(transactions.date, day)))
       .orderBy(asc(transactions.date))
     for (const row of rows) {
       const onDay = utcDay(row.date)
@@ -413,18 +413,23 @@ const otherSidesOf = (user: UserScope, id: string) =>
 export const accountTransferImpact = async (
   user: UserScope,
   id: string
-): Promise<AccountTransferImpact[]> =>
-  db
-    .select({
-      id: accounts.id,
-      name: accounts.name,
-      change: sql<number>`-sum(${balanceDeltaSql})`.mapWith(Number),
-    })
-    .from(transactions)
-    .innerJoin(accounts, eq(transactions.accountId, accounts.id))
-    .where(otherSidesOf(user, id))
-    .groupBy(accounts.id, accounts.name)
-    .orderBy(accounts.name)
+): Promise<AccountTransferImpact[]> => {
+  const [rows] = await Promise.all([
+    db
+      .select({
+        id: accounts.id,
+        name: accounts.name,
+        change: sql<number>`-sum(${balanceDeltaSql})`.mapWith(Number),
+      })
+      .from(transactions)
+      .innerJoin(accounts, eq(transactions.accountId, accounts.id))
+      .where(otherSidesOf(user, id))
+      .groupBy(accounts.id, accounts.name)
+      .orderBy(accounts.name),
+    user.requireOwned({ accounts: [id] }),
+  ])
+  return rows
+}
 
 export const deleteAccount = async (
   user: UserScope,

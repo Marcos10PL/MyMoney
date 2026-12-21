@@ -11,17 +11,19 @@ const emit = defineEmits<{ edit: []; delete: [] }>()
 
 <template>
   <div
-    role="button"
-    tabindex="0"
-    class="min-w-0 flex items-center justify-between gap-3 rounded-lg border border-default bg-muted ps-3 pe-1.5 py-1.5 cursor-pointer transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    @click="emit('edit')"
-    @keydown.enter.self="emit('edit')"
+    role="group"
+    :aria-label="category.name"
+    class="relative min-w-0 flex items-center justify-between gap-3 rounded-lg border border-default bg-muted ps-3 pe-1.5 py-1.5 cursor-pointer transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
   >
-    <p class="min-w-0 text-sm font-medium text-highlighted truncate">
+    <button
+      type="button"
+      data-open
+      class="min-w-0 text-start text-sm font-medium text-highlighted truncate outline-none cursor-pointer after:absolute after:inset-0 after:rounded-lg"
+      @click="emit('edit')"
+    >
       {{ category.name }}
-    </p>
-    <!-- @click.stop: must not open the edit form too -->
-    <div class="flex gap-1 shrink-0" @click.stop>
+    </button>
+    <div class="relative flex gap-1 shrink-0">
       <UiActionButton
         icon="i-lucide-list"
         label="Transakcje"

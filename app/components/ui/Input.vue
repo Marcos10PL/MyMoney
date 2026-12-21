@@ -32,6 +32,7 @@ const model = defineModel<string | number>()
       v-model="model"
       :type="type === 'password' && showPass ? 'text' : type"
       :placeholder
+      :aria-label="label ? undefined : placeholder"
       :size
       class="w-full"
       :class="inputClass"
