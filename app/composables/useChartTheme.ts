@@ -7,7 +7,7 @@ const PALETTES = {
     marker: '#0f0d1a',
     grid: '#1d1d2b',
     cross: '#3a3456',
-    label: '#7a7a96',
+    label: '#82829e',
     gain: '#00dc82',
     loss: '#fb7185',
   },

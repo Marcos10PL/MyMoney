@@ -48,8 +48,8 @@ const hasError = computed(() => !!field.value.attrs['aria-invalid'])
             ? 'text-dimmed hover:text-dimmed'
             : 'text-highlighted hover:text-highlighted',
           hasError
-            ? 'ring-error focus-visible:ring-error'
-            : 'ring-mm-field-border hover:ring-primary/50',
+            ? 'ring-error outline-error/25 focus-visible:ring-error'
+            : 'ring-mm-field-border outline-primary/25 hover:ring-primary/50 focus-visible:ring-primary',
           canClear && 'pe-9',
         ]"
         :label="label"

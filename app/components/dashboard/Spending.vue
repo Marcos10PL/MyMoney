@@ -118,36 +118,38 @@ const openAll = () =>
       <ul
         class="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] @md:grid-cols-[9rem_1fr_auto] gap-x-3 gap-y-3 content-start mt-2"
       >
-        <UTooltip
+        <li
           v-for="row in rows"
           :key="row.categoryId ?? row.name"
-          :text="
-            isSelected(row)
-              ? `Usuń z filtra: ${row.name}`
-              : `${selectHint}: ${row.name}`
-          "
-          :disabled="!selectable"
+          class="grid grid-cols-subgrid col-span-3"
         >
-          <li
-            class="grid grid-cols-subgrid col-span-3 items-center"
-            :class="
-              selectable && [
-                'cursor-pointer rounded-md -mx-2 px-2 -my-1 py-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                isSelected(row)
-                  ? 'bg-primary/10 ring-1 ring-primary/50'
-                  : 'hover:bg-mm-inset-hover',
-              ]
+          <UTooltip
+            :text="
+              isSelected(row)
+                ? `Usuń z filtra: ${row.name}`
+                : `${selectHint}: ${row.name}`
             "
-            :role="selectable ? 'button' : undefined"
-            :tabindex="selectable ? 0 : undefined"
-            :aria-pressed="selectable ? isSelected(row) : undefined"
-            @click="onSelect(row)"
-            @keydown.enter="onSelect(row)"
-            @keydown.space.prevent="onSelect(row)"
+            :disabled="!selectable"
           >
-            <DashboardCategoryBar :row :max :bar-class="barClass" :suffix />
-          </li>
-        </UTooltip>
+            <component
+              :is="selectable ? 'button' : 'div'"
+              :type="selectable ? 'button' : undefined"
+              class="grid grid-cols-subgrid col-span-3 items-center text-left"
+              :class="
+                selectable && [
+                  'cursor-pointer rounded-md -mx-2 px-2 -my-1 py-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  isSelected(row)
+                    ? 'bg-primary/10 ring-1 ring-primary/50'
+                    : 'hover:bg-mm-inset-hover',
+                ]
+              "
+              :aria-pressed="selectable ? isSelected(row) : undefined"
+              @click="onSelect(row)"
+            >
+              <DashboardCategoryBar :row :max :bar-class="barClass" :suffix />
+            </component>
+          </UTooltip>
+        </li>
       </ul>
       <div
         v-if="addTile && !showAddTile && fillers"

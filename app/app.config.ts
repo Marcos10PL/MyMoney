@@ -33,7 +33,12 @@ export default defineAppConfig({
           color: 'primary',
           variant: 'solid',
           class:
-            'dark:bg-mm-violet-light dark:text-[#1a1033] dark:hover:bg-mm-violet-light/85 dark:active:bg-mm-violet-light/85 dark:disabled:bg-mm-violet-light dark:aria-disabled:bg-mm-violet-light',
+            'bg-mm-violet-light dark:text-[#1a1033] hover:bg-violet-700 active:bg-violet-700 dark:hover:bg-mm-violet-light/85 dark:active:bg-mm-violet-light/85 disabled:bg-mm-violet-light aria-disabled:bg-mm-violet-light',
+        },
+        {
+          color: 'primary',
+          variant: 'soft',
+          class: 'text-mm-violet-light',
         },
         {
           color: 'neutral',
@@ -164,10 +169,17 @@ export default defineAppConfig({
         variant: {
           pill: {
             list: 'bg-mm-inset rounded-lg',
-            indicator: 'rounded-md shadow-xs bg-mm-violet-light',
+            indicator: 'rounded-md shadow-xs',
           },
         },
       },
+      compoundVariants: [
+        {
+          color: 'primary',
+          variant: 'pill',
+          class: { indicator: 'bg-mm-violet-light' },
+        },
+      ],
     },
 
     sidebar: {
