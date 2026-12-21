@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createUser } from './client'
 import {
   createAccount,
+  createAsset,
   createCategory,
   expense,
   income,
@@ -46,5 +47,32 @@ describe('monthly analysis', () => {
     expect(month('2026-01').change).toBe(0)
     expect(month('2026-02')).toMatchObject({ change: 700, adjustments: 0 })
     expect(month('2026-03')).toMatchObject({ change: -50, adjustments: -50 })
+  })
+
+  it('keeps a buy at its cost until the first valuation', async () => {
+    const { api } = await createUser()
+    const account = await createAccount(api, {
+      balance: 10_000,
+      date: '2026-01-01',
+    })
+    const asset = await createAsset(api)
+    await api.post('/api/transactions', {
+      name: 'Zakup',
+      type: 'investment_buy',
+      amount: 4000,
+      date: '2026-02-01',
+      accountId: account,
+      assetId: asset,
+    })
+    await api.post(`/api/investments/assets/${asset}/snapshots`, {
+      value: 4500,
+      date: '2026-04-01',
+    })
+
+    const { wealth } = (await api.get('/api/analysis')).data
+    const change = (key: string) =>
+      wealth.find((w: { month: string }) => w.month === key)?.change ?? 0
+    expect(change('2026-02')).toBe(0)
+    expect(change('2026-04')).toBe(500)
   })
 })

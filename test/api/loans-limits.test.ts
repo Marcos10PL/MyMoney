@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createUser, sql } from './client'
-import { createAccount } from './fixtures'
+import { createAccount, createCategory, income } from './fixtures'
 
 describe('loan returns', () => {
   it('take back at most what remains of the loan', async () => {
@@ -37,6 +37,35 @@ describe('loan returns', () => {
       (await api.put(`/api/transactions/${partial.id}`, giveBack(100))).status
     ).toBe(200)
     expect((await api.post('/api/transactions', giveBack(1))).status).toBe(400)
+  })
+
+  it('keep the loan at least as large as what came back', async () => {
+    const { api } = await createUser()
+    const account = await createAccount(api)
+    const lend = (amount: number, type = 'loan_given') => ({
+      name: 'Pożyczka',
+      type,
+      amount,
+      date: '2026-03-01',
+      accountId: account,
+      counterparty: 'Jan',
+    })
+    await api.post('/api/transactions', lend(200))
+    const [loan] = (await api.get('/api/transactions?types=loan_given')).data
+    await api.post('/api/transactions', {
+      ...lend(100, 'loan_returned'),
+      transactionId: loan.id,
+    })
+    const edit = (body: object) => api.put(`/api/transactions/${loan.id}`, body)
+
+    const below = await edit(lend(50))
+    expect([below.status, below.code]).toEqual([400, 'LOAN_BELOW_RETURNED'])
+    expect(below.data.params).toEqual({ returned: 100 })
+    const salary = await createCategory(api, 'income')
+    const retyped = await edit(income(account, salary, 200, '2026-03-01'))
+    expect(retyped.code).toBe('LOAN_BELOW_RETURNED')
+    // paid back in full
+    expect((await edit(lend(100))).status).toBe(200)
   })
 })
 

@@ -44,6 +44,8 @@ const PARAM_MESSAGES: Partial<
   },
   LOAN_RETURN_EXCEEDED: (params) =>
     `Zwrot przekracza pozostałą kwotę pożyczki: ${formatCurrency(Number(params?.remaining))}`,
+  LOAN_BELOW_RETURNED: (params) =>
+    `Pożyczka nie może być mniejsza niż zwrócona kwota: ${formatCurrency(Number(params?.returned))}`,
 }
 
 export const errorMessage = (error: unknown, fallback: string) => {

@@ -4,7 +4,9 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   max,
+  min,
   notInArray,
   sql,
 } from 'drizzle-orm'
@@ -40,19 +42,61 @@ export const unvaluedTradeSql = (user: UserScope) =>
       .where(user.own(assets, isNull(assets.value)))
   )} then case when ${transactions.type} = ${TRANSACTION_TYPES.INVESTMENT_BUY} then ${transactions.amount} else -${transactions.amount} end else 0 end`
 
-export const snapshotRows = (user: UserScope, { valued = true } = {}) =>
-  db
+export const snapshotRows = async (user: UserScope, { valued = true } = {}) => {
+  const first = db
     .select({
       assetId: assetSnapshots.assetId,
-      date: assetSnapshots.date,
-      value: assetSnapshots.value,
+      day: min(assetSnapshots.date).as('day'),
     })
     .from(assetSnapshots)
-    .innerJoin(assets, eq(assetSnapshots.assetId, assets.id))
-    .where(
-      valued ? user.own(assets, isNotNull(assets.value)) : user.own(assets)
-    )
-    .orderBy(asc(assetSnapshots.date))
+    .groupBy(assetSnapshots.assetId)
+    .as('first_valuation')
+
+  const [snapshots, trades] = await Promise.all([
+    db
+      .select({
+        assetId: assetSnapshots.assetId,
+        date: assetSnapshots.date,
+        value: assetSnapshots.value,
+      })
+      .from(assetSnapshots)
+      .innerJoin(assets, eq(assetSnapshots.assetId, assets.id))
+      .where(
+        valued ? user.own(assets, isNotNull(assets.value)) : user.own(assets)
+      )
+      .orderBy(asc(assetSnapshots.date)),
+    valued
+      ? db
+          .select({
+            assetId: first.assetId,
+            date: transactions.date,
+            type: transactions.type,
+            amount: transactions.amount,
+          })
+          .from(transactions)
+          .innerJoin(first, eq(first.assetId, transactions.assetId))
+          .where(
+            user.own(
+              transactions,
+              inArray(transactions.type, TRADE_TYPES),
+              lt(transactions.date, first.day)
+            )
+          )
+          .orderBy(asc(transactions.date))
+      : [],
+  ])
+
+  const cost = new Map<string, number>()
+  const atCost = trades.map((t) => {
+    const amount = toNum(t.amount)
+    const total =
+      (cost.get(t.assetId) ?? 0) +
+      (t.type === TRANSACTION_TYPES.INVESTMENT_BUY ? amount : -amount)
+    cost.set(t.assetId, total)
+    return { assetId: t.assetId, date: utcDay(t.date), value: String(total) }
+  })
+  return [...atCost, ...snapshots].sort((a, b) => a.date.localeCompare(b.date))
+}
 
 export const runningTotal = () => {
   const latest = new Map<string, number>()

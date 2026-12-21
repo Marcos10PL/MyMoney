@@ -221,6 +221,39 @@ export const transactionsSummary = async (
   }
 }
 
+const returnedOn = async (
+  user: UserScope,
+  loanId: string,
+  executor: Executor,
+  exceptId?: string
+) => {
+  const [row] = await executor
+    .select({ sum: sql<string>`sum(${transactions.amount})` })
+    .from(transactions)
+    .where(
+      user.own(
+        transactions,
+        eq(transactions.transactionId, loanId),
+        eq(transactions.type, TRANSACTION_TYPES.LOAN_RETURNED),
+        exceptId ? ne(transactions.id, exceptId) : undefined
+      )
+    )
+  return toNum(row?.sum)
+}
+
+// an edited loan stays a loan of at least what came back
+const requireLoanCoversReturns = async (
+  user: UserScope,
+  id: string,
+  body: TransactionBody,
+  executor: Executor
+) => {
+  const returned = await returnedOn(user, id, executor)
+  if (!returned) return
+  if (body.type !== TRANSACTION_TYPES.LOAN_GIVEN || body.amount < returned)
+    throw apiError(400, ERROR_CODES.LOAN_BELOW_RETURNED, { returned })
+}
+
 // returns, this one included (an edit replaces itself), up to the loan
 const requireLoan = async (
   user: UserScope,
@@ -228,7 +261,7 @@ const requireLoan = async (
   executor: Executor,
   editedId?: string
 ) => {
-  const [[loan], [returned]] = await Promise.all([
+  const [[loan], returned] = await Promise.all([
     executor
       .select({ amount: transactions.amount })
       .from(transactions)
@@ -239,21 +272,11 @@ const requireLoan = async (
           eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
         )
       ),
-    executor
-      .select({ sum: sql<string>`sum(${transactions.amount})` })
-      .from(transactions)
-      .where(
-        user.own(
-          transactions,
-          eq(transactions.transactionId, body.transactionId!),
-          eq(transactions.type, TRANSACTION_TYPES.LOAN_RETURNED),
-          editedId ? ne(transactions.id, editedId) : undefined
-        )
-      ),
+    returnedOn(user, body.transactionId!, executor, editedId),
   ])
 
   if (!loan) throw apiError(400, ERROR_CODES.LOAN_NOT_FOUND)
-  const remaining = roundTo(toNum(loan.amount) - toNum(returned?.sum))
+  const remaining = roundTo(toNum(loan.amount) - returned)
   if (body.amount > remaining)
     throw apiError(400, ERROR_CODES.LOAN_RETURN_EXCEEDED, { remaining })
 }
@@ -418,6 +441,8 @@ export const updateTransaction = async (
 
     if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
       await requireLoan(user, body, dbTx, id)
+    if (existing.type === TRANSACTION_TYPES.LOAN_GIVEN)
+      await requireLoanCoversReturns(user, id, body, dbTx)
 
     // both sides of a transfer, before and after
     const keep = await keepReconciles(user, dbTx, [
