@@ -103,24 +103,17 @@ const markers = computed(() => {
     }))
 })
 
-const axisLabel = (ts: number) =>
-  new Date(ts).toLocaleDateString('pl-PL', {
-    month: 'short',
-    ...((RANGES.find((r) => r.label === range.value)?.months ?? 99) > 12 && {
-      year: '2-digit',
-    }),
-  })
-
 const { palette, money, describe, areaOptions } = useChartTheme()
 
 const options = computed<ApexOptions>(() => {
   const area = areaOptions(
-    axisLabel,
     false,
     describe(
       'Wartość',
       points.value.map((p) => p.value)
-    )
+    ),
+    Date.parse(points.value[0]?.date ?? ''),
+    Date.parse(points.value.at(-1)?.date ?? '')
   )
   return {
     ...area,
@@ -141,6 +134,7 @@ const options = computed<ApexOptions>(() => {
       },
     },
     annotations: {
+      ...area.annotations,
       points: markers.value.map(({ t, at }) => ({
         x: new Date(at.date).getTime(),
         y: at.value,

@@ -23,6 +23,18 @@ const PALETTES = {
   },
 }
 
+// a label at each month start in the range, at most 8 (every n-th month)
+const monthStarts = (from: number, to: number) => {
+  const out: number[] = []
+  const d = new Date(from)
+  d.setDate(1)
+  d.setHours(0, 0, 0, 0)
+  if (d.getTime() < from) d.setMonth(d.getMonth() + 1)
+  for (; d.getTime() <= to; d.setMonth(d.getMonth() + 1)) out.push(d.getTime())
+  const step = Math.ceil(out.length / 8)
+  return out.filter((_, i) => i % step === 0)
+}
+
 // the charts' common look; each chart adds its own series styling
 export const useChartTheme = () => {
   const colorMode = useColorMode()
@@ -67,9 +79,10 @@ export const useChartTheme = () => {
 
   // a value over time: the violet line fading down to the axis
   const areaOptions = (
-    axisLabel: (ts: number) => string,
     animate = true,
-    description?: string
+    description?: string,
+    from = 0,
+    to = 0
   ) => {
     const base = baseOptions('area', animate, description)
     return {
@@ -109,8 +122,32 @@ export const useChartTheme = () => {
         labels: {
           datetimeUTC: false,
           style: { colors: palette.value.label, fontSize: '11px' },
-          formatter: (value: string) => axisLabel(Number(value)),
+          // Apex's evenly spaced ticks repeat or skip months: they only keep
+          // the room, the month annotations below carry the names
+          formatter: () => '',
         },
+      },
+      annotations: {
+        xaxis: monthStarts(from, to).map((x) => ({
+          x,
+          borderColor: 'transparent',
+          label: {
+            text: new Date(x).toLocaleDateString('pl-PL', {
+              month: 'short',
+              year: '2-digit',
+            }),
+            position: 'bottom',
+            orientation: 'horizontal',
+            offsetY: 22,
+            borderWidth: 0,
+            style: {
+              background: 'transparent',
+              color: palette.value.label,
+              fontSize: '11px',
+              padding: { left: 0, right: 0, top: 0, bottom: 0 },
+            },
+          },
+        })),
       },
       yaxis: { show: false, labels: { formatter: money } },
       legend: { show: false },

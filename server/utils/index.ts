@@ -29,9 +29,8 @@ export const balanceDeltaSql = sql`case
   else 0
 end`
 
-// uncategorized income/expense (starting balances) stays out of totals
 export const sumIf = (type: AppTransactionType) =>
-  sql<string>`sum(case when ${transactions.type} = ${type} and ${transactions.categoryId} is not null then ${transactions.amount} else 0 end)`
+  sql<string>`sum(case when ${transactions.type} = ${type} then ${transactions.amount} else 0 end)`
 
 // a search term as typed: % and _ match themselves, not any text
 export const containsText = (column: Column, term: string) =>

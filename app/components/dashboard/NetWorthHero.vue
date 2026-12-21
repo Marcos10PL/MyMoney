@@ -123,29 +123,27 @@ const series = computed(() => {
 
 const hasChartData = computed(() => (series.value[0]?.data.length ?? 0) > 1)
 
-const monthLabel = (ts: number, withYear = false) =>
-  new Date(ts).toLocaleDateString('pl-PL', {
-    month: withYear ? 'long' : 'short',
-    ...(withYear && { year: 'numeric' }),
-  })
+const monthLabel = (ts: number) =>
+  new Date(ts).toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' })
 
 const { isDark, money, describe, areaOptions } = useChartTheme()
 
 const chartOptions = computed<ApexOptions>(() => ({
   ...areaOptions(
-    (ts) => monthLabel(ts),
     true,
     describe(
       'Majątek netto',
       (series.value[0]?.data ?? []).map((p) => p.y)
-    )
+    ),
+    series.value[0]?.data[0]?.x ?? 0,
+    series.value[0]?.data.at(-1)?.x ?? 0
   ),
   tooltip: {
     theme: isDark.value ? 'dark' : 'light',
     custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
       const point = series.value[0]?.data[dataPointIndex]
       if (!point) return ''
-      return `<div class="mm-chart-tip"><div>${monthLabel(point.x, true)}</div><strong>${money(point.y)}</strong></div>`
+      return `<div class="mm-chart-tip"><div>${monthLabel(point.x)}</div><strong>${money(point.y)}</strong></div>`
     },
   },
 }))

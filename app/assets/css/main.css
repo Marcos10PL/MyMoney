@@ -142,6 +142,10 @@
   }
 }
 
+.apexcharts-svg {
+  overflow: visible;
+}
+
 /* apexcharts tooltip: one look for every chart */
 .mm-chart-tip {
   padding: 6px 10px;

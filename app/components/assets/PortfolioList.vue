@@ -6,6 +6,8 @@ export type AssetInPortfolio = {
   group: string | null
   value: number
   whole: boolean
+  share: number | null
+  target: number | null
 }
 const { items = [], loading = false } = defineProps<{
   items?: AssetInPortfolio[]
@@ -14,7 +16,14 @@ const { items = [], loading = false } = defineProps<{
 const emit = defineEmits<{ open: [] }>()
 
 const subtitle = (p: AssetInPortfolio) =>
-  [p.group, p.whole ? 'w całości' : 'część'].filter(Boolean).join(' · ')
+  [
+    p.group,
+    p.whole ? 'w całości' : 'część',
+    p.share !== null && `${formatPercent(p.share)}% portfela`,
+    p.target !== null && `cel ${formatPercent(p.target, 0)}%`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
 const go = (p: AssetInPortfolio) => {
   emit('open')

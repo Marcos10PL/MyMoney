@@ -106,7 +106,7 @@ const columns: TableColumn<(typeof tableRows.value)[number]>[] = [
     v-model:open="open"
     title="Symulator wpłaty"
     :description="portfolio?.name ?? ''"
-    :ui="{ content: 'max-w-205' }"
+    :ui="{ content: 'max-w-210' }"
   >
     <template #body>
       <div

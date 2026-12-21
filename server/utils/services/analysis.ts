@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, not, sql } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { db } from '~~/server/db/conn'
 import { categories, transactions } from '~~/server/db/schema'
 
@@ -47,9 +47,7 @@ export const getMonthlyAnalysis = async (
         and(
           byUser,
           isNotLoan,
-          // the starting state is not growth: uncategorized income/expense,
-          // an opening balance
-          not(and(isIncomeOrExpense, isNull(transactions.categoryId))!),
+          // the starting state is not growth
           eq(transactions.isOpening, false)
         )
       )

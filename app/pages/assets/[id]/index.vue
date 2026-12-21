@@ -85,6 +85,8 @@ const inPortfolios = computed(() =>
           group: s.name,
           value: i.value,
           whole: i.allocatedAmount === null,
+          share: percentOf(i.value, p.totalValue),
+          target: s.targetPercent,
         }))
     )
   )
@@ -231,7 +233,7 @@ const deleteAsset = async () => {
             </button>
           </template>
           <!-- room for two rows always: the box doesn't move with fewer -->
-          <div class="flex-1 flex flex-col min-h-31">
+          <div class="flex-1 flex flex-col justify-center min-h-31">
             <AssetsPortfolioList
               v-if="!portfoliosData || inPortfolios.length"
               :loading="!portfoliosData"
