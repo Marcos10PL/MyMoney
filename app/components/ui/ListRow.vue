@@ -23,9 +23,12 @@ const slots = defineSlots<{
   icon?: () => unknown
   subtitle?: () => unknown
   trailing?: () => unknown
+  actions?: () => unknown
 }>()
 
 const clickable = !!getCurrentInstance()?.vnode.props?.onClick
+const stretched = clickable && !!slots.actions
+const asButton = computed(() => clickable && !loading && !stretched)
 
 const hasIcon = computed(() => icon !== undefined || !!slots.icon)
 const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
@@ -38,17 +41,27 @@ const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
     "
   >
     <component
-      :is="clickable && !loading ? 'button' : 'div'"
-      :type="clickable && !loading ? 'button' : undefined"
+      :is="asButton ? 'button' : 'div'"
+      :type="asButton ? 'button' : undefined"
       class="flex items-center gap-3.5 text-left"
       :class="[
         clickable ? 'rounded-lg px-2 py-2 -mx-2 w-[calc(100%+1rem)]' : 'w-full',
         clickable &&
           !loading &&
           'hover:bg-mm-inset-hover/60 transition-[background-color] outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer',
+        stretched &&
+          'relative has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary',
       ]"
-      @click="clickable && !loading && emit('click')"
+      @click="asButton && emit('click')"
     >
+      <button
+        v-if="stretched && !loading"
+        type="button"
+        data-open
+        class="absolute inset-0 rounded-lg outline-none cursor-pointer"
+        :aria-label="title"
+        @click="emit('click')"
+      />
       <template v-if="loading">
         <UiSkeleton
           v-if="hasIcon"
@@ -87,6 +100,12 @@ const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
         </div>
         <div v-if="slots.trailing" class="shrink-0 flex items-center gap-1">
           <slot name="trailing" />
+        </div>
+        <div
+          v-if="slots.actions"
+          class="relative shrink-0 flex items-center gap-1"
+        >
+          <slot name="actions" />
         </div>
       </template>
     </component>

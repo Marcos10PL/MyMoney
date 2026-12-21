@@ -251,6 +251,7 @@ const deleteBank = (bank: AppBank) =>
               v-for="bank in sortedBanks"
               :key="bank.id"
               :title="bank.name"
+              @click="editBank(bank)"
             >
               <template #subtitle>
                 <p class="text-caption text-muted truncate">
@@ -263,12 +264,7 @@ const deleteBank = (bank: AppBank) =>
                   </span>
                 </p>
               </template>
-              <template #trailing>
-                <UiActionButton
-                  action="edit"
-                  :subject="bank.name"
-                  @click="editBank(bank)"
-                />
+              <template #actions>
                 <UiActionButton
                   action="delete"
                   :subject="bank.name"

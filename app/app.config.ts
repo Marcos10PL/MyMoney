@@ -50,7 +50,12 @@ export default defineAppConfig({
           color: 'neutral',
           variant: 'ghost',
           class:
-            'text-toned hover:bg-primary/10 hover:text-mm-violet-light active:bg-primary/10 outline-primary',
+            'text-toned hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-mm-violet-light active:bg-primary/10 dark:active:bg-primary/20 outline-primary',
+        },
+        {
+          color: 'error',
+          variant: 'ghost',
+          class: 'dark:hover:bg-error/20 dark:active:bg-error/20',
         },
         {
           color: 'neutral',
@@ -127,7 +132,25 @@ export default defineAppConfig({
       },
     },
     popover: { slots: { content: 'bg-muted' } },
-    dropdownMenu: { slots: { content: 'bg-muted', item: 'cursor-pointer' } },
+    dropdownMenu: {
+      slots: { content: 'bg-muted', item: 'cursor-pointer' },
+      variants: {
+        active: {
+          false: {
+            item: 'data-highlighted:before:bg-primary/10 dark:data-highlighted:before:bg-primary/20 data-[state=open]:before:bg-primary/10 dark:data-[state=open]:before:bg-primary/20',
+          },
+        },
+      },
+      compoundVariants: [
+        {
+          color: 'error',
+          active: false,
+          class: {
+            item: 'dark:data-highlighted:before:bg-error/20 dark:data-[state=open]:before:bg-error/20',
+          },
+        },
+      ],
+    },
     tooltip: { slots: { content: 'bg-muted' } },
 
     table: {

@@ -29,7 +29,7 @@ const shape = (first: boolean) =>
           :class="[
             i === 0 ? 'rounded-l-md pl-3 pr-5' : 'pl-5 pr-5',
             i === items.length - 1
-              ? 'bg-primary/8 text-mm-violet-light'
+              ? 'bg-primary/15 dark:bg-primary/20 text-violet-700 dark:text-mm-violet-light'
               : 'bg-elevated text-toned hover:bg-accented hover:text-highlighted',
           ]"
           :style="{ clipPath: shape(i === 0) }"
