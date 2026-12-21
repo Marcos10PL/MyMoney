@@ -221,24 +221,41 @@ export const transactionsSummary = async (
   }
 }
 
+// returns, this one included (an edit replaces itself), up to the loan
 const requireLoan = async (
   user: UserScope,
-  loanId: string | null | undefined,
-  executor: Executor
+  body: TransactionBody,
+  executor: Executor,
+  editedId?: string
 ) => {
-  const [loan] = await executor
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(
-      user.own(
-        transactions,
-        eq(transactions.id, loanId!),
-        eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
-      )
-    )
-    .limit(1)
+  const [[loan], [returned]] = await Promise.all([
+    executor
+      .select({ amount: transactions.amount })
+      .from(transactions)
+      .where(
+        user.own(
+          transactions,
+          eq(transactions.id, body.transactionId!),
+          eq(transactions.type, TRANSACTION_TYPES.LOAN_GIVEN)
+        )
+      ),
+    executor
+      .select({ sum: sql<string>`sum(${transactions.amount})` })
+      .from(transactions)
+      .where(
+        user.own(
+          transactions,
+          eq(transactions.transactionId, body.transactionId!),
+          eq(transactions.type, TRANSACTION_TYPES.LOAN_RETURNED),
+          editedId ? ne(transactions.id, editedId) : undefined
+        )
+      ),
+  ])
 
   if (!loan) throw apiError(400, ERROR_CODES.LOAN_NOT_FOUND)
+  const remaining = roundTo(toNum(loan.amount) - toNum(returned?.sum))
+  if (body.amount > remaining)
+    throw apiError(400, ERROR_CODES.LOAN_RETURN_EXCEEDED, { remaining })
 }
 
 // the form offers only matching categories; the API and MCP must check too
@@ -316,7 +333,12 @@ export const createTransaction = async (
     await requireBelowLimit(user, 'transactions', { executor: dbTx })
 
     if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
-      await requireLoan(user, body.transactionId, dbTx)
+      await requireLoan(user, body, dbTx)
+
+    const keep = await keepReconciles(user, dbTx, [
+      { accountId: body.accountId, date: new Date(body.date) },
+      { accountId: body.toAccountId, date: new Date(body.date) },
+    ])
 
     const [created] = await dbTx
       .insert(transactions)
@@ -335,6 +357,7 @@ export const createTransaction = async (
         .insert(transactions)
         .values(incomingSide(user.userId, created!.id, body))
     }
+    await keep()
 
     if (body.marketValue != null && body.assetId) {
       await upsertAssetSnapshot(
@@ -359,7 +382,9 @@ export const updateTransaction = async (
     const [existing] = await dbTx
       .select({
         type: transactions.type,
+        accountId: transactions.accountId,
         toAccountId: transactions.toAccountId,
+        date: transactions.date,
       })
       .from(transactions)
       // an adjustment changes through its account
@@ -392,7 +417,15 @@ export const updateTransaction = async (
     }
 
     if (body.type === TRANSACTION_TYPES.LOAN_RETURNED)
-      await requireLoan(user, body.transactionId, dbTx)
+      await requireLoan(user, body, dbTx, id)
+
+    // both sides of a transfer, before and after
+    const keep = await keepReconciles(user, dbTx, [
+      { accountId: existing.accountId, date: existing.date },
+      { accountId: existing.toAccountId, date: existing.date },
+      { accountId: body.accountId, date: new Date(body.date) },
+      { accountId: body.toAccountId, date: new Date(body.date) },
+    ])
 
     await dbTx
       .update(transactions)
@@ -417,6 +450,7 @@ export const updateTransaction = async (
           )
         )
     }
+    await keep()
   })
 }
 
@@ -425,25 +459,30 @@ export const deleteTransaction = async (
   user: UserScope,
   id: string
 ): Promise<void> => {
-  const deleted = await db
-    .delete(transactions)
-    .where(
-      user.own(
-        transactions,
-        or(
-          eq(transactions.id, id),
-          sql`${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} and (
-            ${transactions.transactionId} = ${id}
-            or ${transactions.id} = (
-              select t.transaction_id from transactions t
-              where t.id = ${id} and t.type = ${TRANSACTION_TYPES.TRANSFER}
-            )
-          )`
+  // the row and, for a transfer, its other side
+  const deleting = user.own(
+    transactions,
+    or(
+      eq(transactions.id, id),
+      sql`${transactions.type} = ${TRANSACTION_TYPES.TRANSFER} and (
+        ${transactions.transactionId} = ${id}
+        or ${transactions.id} = (
+          select t.transaction_id from transactions t
+          where t.id = ${id} and t.type = ${TRANSACTION_TYPES.TRANSFER}
         )
-      )
+      )`
     )
-    .returning({ id: transactions.id })
+  )
 
-  if (!deleted.some((row) => row.id === id))
-    throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+  await db.transaction(async (tx) => {
+    const keep = await keepReconciles(user, tx, [], deleting)
+    const deleted = await tx
+      .delete(transactions)
+      .where(deleting)
+      .returning({ id: transactions.id })
+
+    if (!deleted.some((r) => r.id === id))
+      throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+    await keep()
+  })
 }

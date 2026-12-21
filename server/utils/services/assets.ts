@@ -96,13 +96,12 @@ export const deleteAsset = async (
 ) => {
   await db.transaction(async (tx) => {
     await requireAsset(user, id, tx)
-    await tx
-      .delete(transactions)
-      .where(
-        withTrades
-          ? tradesOf(user, id)
-          : and(tradesOf(user, id), isNull(transactions.accountId))
-      )
+    const trades = withTrades
+      ? tradesOf(user, id)
+      : and(tradesOf(user, id), isNull(transactions.accountId))!
+    const keep = await keepReconciles(user, tx, [], trades)
+    await tx.delete(transactions).where(trades)
+    await keep()
     await tx.delete(assets).where(user.one(assets, id))
     await dropEmptyLooseSections(user, tx)
   })

@@ -1,4 +1,13 @@
-import { asc, eq, inArray, isNotNull, max, notInArray } from 'drizzle-orm'
+import {
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  notInArray,
+  sql,
+} from 'drizzle-orm'
 import { db } from '~~/server/db/conn'
 import {
   assetSnapshots,
@@ -22,6 +31,15 @@ export const isNotLoan = notInArray(transactions.type, [
   TRANSACTION_TYPES.LOAN_RETURNED,
 ])
 
+export const unvaluedTradeSql = (user: UserScope) =>
+  sql`case when ${inArray(
+    transactions.assetId,
+    db
+      .select({ id: assets.id })
+      .from(assets)
+      .where(user.own(assets, isNull(assets.value)))
+  )} then case when ${transactions.type} = ${TRANSACTION_TYPES.INVESTMENT_BUY} then ${transactions.amount} else -${transactions.amount} end else 0 end`
+
 export const snapshotRows = (user: UserScope, { valued = true } = {}) =>
   db
     .select({
@@ -36,7 +54,6 @@ export const snapshotRows = (user: UserScope, { valued = true } = {}) =>
     )
     .orderBy(asc(assetSnapshots.date))
 
-// the sum of each asset's latest valuation, fed valuation by valuation
 export const runningTotal = () => {
   const latest = new Map<string, number>()
   let total = 0

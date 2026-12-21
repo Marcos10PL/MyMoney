@@ -263,7 +263,7 @@ No balance is stored. An account's balance is the sum of its transactions, compu
 **Adjustments** have a signed amount and no category, and stay out of income and expense:
 
 - **Opening balance**: the account's one adjustment with `isOpening = true` (a partial unique index allows one per account). It is set from the account form (amount and date). When a transaction is dated before it, the form offers to move the opening to that day.
-- **Reconcile** takes the real balance on a day and stores the difference from the booked balance as an adjustment. A partial unique index allows one per account per day, so a new reconcile on the same day replaces the old one.
+- **Reconcile** takes the real balance on a day and stores the difference from the booked balance as an adjustment. A partial unique index allows one per account per day, so a new reconcile on the same day replaces the old one. The stated balance holds: a transaction added, changed or deleted on or before that day changes the reconcile's amount instead (it stays at 0 as a confirmed balance).
 
 **Trades from outside the app** (`investment_buy` / `investment_sell` with no account) record investments paid for elsewhere. They change the asset's cost and net invested, but no balance.
 
@@ -332,6 +332,8 @@ All tables have a UUID primary key and, except `asset_snapshots` and `portfolio_
 | `counterparty`   | TEXT          | For loans                                                                                                         |
 | `description`    | TEXT          | Nullable                                                                                                          |
 | `date`           | TIMESTAMP     |                                                                                                                   |
+
+`date` holds a day as its UTC midnight; the check `transactions_date_is_day` refuses a time of day.
 
 Partial unique indexes: `transactions_opening_idx` (one opening per account), `transactions_reconcile_day_idx` (one reconcile per account per day).
 

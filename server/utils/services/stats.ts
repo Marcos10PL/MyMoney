@@ -142,7 +142,10 @@ export const getDashboardStats = async (
       .where(and(byUser, isIncomeOrExpense))
       .groupBy(categories.id, categories.name, transactions.type),
     db
-      .select({ day: txDay, delta: sql<string>`sum(${balanceDeltaSql})` })
+      .select({
+        day: txDay,
+        delta: sql<string>`sum(${balanceDeltaSql} + ${unvaluedTradeSql(user)})`,
+      })
       .from(transactions)
       .where(and(byUser, isNotLoan))
       .groupBy(txDay),
@@ -160,7 +163,7 @@ export const getDashboardStats = async (
   const totalIncome = sumBy(accountStats, (a) => a.incomeSum)
   const totalExpense = sumBy(accountStats, (a) => a.expenseSum)
   const totalInvestmentValue = sumBy(userAssets, (a) =>
-    Math.max(toNum(a.value), 0)
+    Math.max(assetValue(a, costBasis.get(a.id) ?? 0), 0)
   )
   const owed = sumBy(debtors, (d) => d.amountToPay)
   const netWorth = totalBalance + totalInvestmentValue + owed

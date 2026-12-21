@@ -17,6 +17,7 @@ const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   ITEM_WHOLE_TAKEN: 'Cała nieprzydzielona część należy już do innego portfela',
   ITEM_EXCEEDS_HOLDING: 'Przekroczono dostępną kwotę',
   ITEM_GAIN_WEIGHT_EXCEEDED: 'Przekroczono dostępny udział w zysku',
+  CONCURRENT_EDIT: 'Dane zmieniono w międzyczasie, należy spróbować ponownie',
 }
 
 const LIMIT_NAMES: Record<LimitResource, string> = {
@@ -41,6 +42,8 @@ const PARAM_MESSAGES: Partial<
     const name = LIMIT_NAMES[params?.resource as LimitResource]
     return name && `Osiągnięto limit ${name}: ${params?.max}`
   },
+  LOAN_RETURN_EXCEEDED: (params) =>
+    `Zwrot przekracza pozostałą kwotę pożyczki: ${formatCurrency(Number(params?.remaining))}`,
 }
 
 export const errorMessage = (error: unknown, fallback: string) => {

@@ -96,7 +96,9 @@ export const deleteCategory = async (
         .set({ categoryId: moveTo })
         .where(ofCategory)
     } else if (withTransactions) {
+      const keep = await keepReconciles(user, tx, [], ofCategory)
       await tx.delete(transactions).where(ofCategory)
+      await keep()
     } else {
       const [used] = await tx
         .select({ n: count() })

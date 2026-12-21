@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
   boolean,
+  check,
   index,
   numeric,
   pgEnum,
@@ -93,5 +94,9 @@ export const transactions = pgTable(
     uniqueIndex('transactions_reconcile_day_idx')
       .on(t.accountId, t.date)
       .where(sql`${t.type} = 'adjustment' and not ${t.isOpening}`),
+    check(
+      'transactions_date_is_day',
+      sql`${t.date} = date_trunc('day', ${t.date}, 'UTC')`
+    ),
   ]
 )

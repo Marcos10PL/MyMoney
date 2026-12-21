@@ -1,4 +1,15 @@
-import { and, eq, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { db } from '~~/server/db/conn'
 import { accounts, banks, transactions } from '~~/server/db/schema'
@@ -87,6 +98,72 @@ const accountBalance = async (
   return toNum(row?.balance)
 }
 
+type BalancePoint = { accountId: string | null; date: Date }
+
+// a reconcile's balance holds: changes on or before its day move its amount
+export const keepReconciles = async (
+  user: UserScope,
+  executor: Executor,
+  points: BalancePoint[],
+  changing?: SQL
+) => {
+  const all = changing
+    ? [
+        ...points,
+        ...(await executor
+          .select({
+            accountId: transactions.accountId,
+            date: transactions.date,
+          })
+          .from(transactions)
+          .where(changing)),
+      ]
+    : points
+  const earliest = new Map<string, Date>()
+  for (const { accountId, date } of all) {
+    const day = accountId && earliest.get(accountId)
+    if (accountId && (!day || date < day)) earliest.set(accountId, date)
+  }
+
+  const pinned: {
+    id: string
+    accountId: string
+    onDay: string
+    amount: string
+    target: number
+  }[] = []
+  for (const [accountId, day] of earliest) {
+    const rows = await executor
+      .select({
+        id: transactions.id,
+        date: transactions.date,
+        amount: transactions.amount,
+      })
+      .from(transactions)
+      .where(reconciles(user, accountId, gte(transactions.date, day)))
+      .orderBy(asc(transactions.date))
+    for (const row of rows) {
+      const onDay = utcDay(row.date)
+      const target = await accountBalance(user, accountId, onDay, executor)
+      pinned.push({ id: row.id, amount: row.amount, accountId, onDay, target })
+    }
+  }
+
+  // earlier first: each one's fix moves the balances after it
+  return async () => {
+    for (const { id, accountId, onDay, amount, target } of pinned) {
+      const drift = roundTo(
+        target - (await accountBalance(user, accountId, onDay, executor))
+      )
+      if (!drift) continue
+      await executor
+        .update(transactions)
+        .set({ amount: String(roundTo(toNum(amount) + drift)) })
+        .where(user.one(transactions, id))
+    }
+  }
+}
+
 export const listAccounts = async (user: UserScope): Promise<Account[]> => {
   const [result, balances, usage, openings] = await Promise.all([
     db
@@ -119,13 +196,19 @@ const saveOpening = async (
   executor: Executor
 ) => {
   if (body.openingBalance === undefined) return
-  if (!body.openingBalance) {
-    await executor.delete(transactions).where(openingOf(user, accountId))
-    return
-  }
   const fields = {
     amount: String(body.openingBalance),
     date: new Date(body.openingDate ?? todayIso()),
+  }
+  const keep = await keepReconciles(
+    user,
+    executor,
+    [{ accountId, date: fields.date }],
+    openingOf(user, accountId)
+  )
+  if (!body.openingBalance) {
+    await executor.delete(transactions).where(openingOf(user, accountId))
+    return keep()
   }
   const [moved] = await executor
     .update(transactions)
@@ -141,6 +224,7 @@ const saveOpening = async (
       isOpening: true,
       ...fields,
     })
+  await keep()
 }
 
 // the saved account as the list shows it: the opening moves its balance
@@ -242,42 +326,62 @@ export const accountBalanceOn = async (
   return { balance: toNum(row?.balance), reconciled: toNum(row?.reconciled) }
 }
 
-// books the difference to the real balance (none when it matches), in
+// Postgres 23505, as Drizzle wraps it in its query error
+const isUniqueViolation = (error: unknown) =>
+  (error as { cause?: { code?: string } })?.cause?.code === '23505'
+
+// books the difference to the real balance (0 when it matches), in
 // place of the reconcile being changed and of the day's other reconciles
 export const reconcileAccount = async (
   user: UserScope,
   id: string,
   body: ReconcileBody
 ) => {
-  await db.transaction(async (tx) => {
-    await user.requireOwned({ accounts: [id] }, tx)
-    const replaced = await tx
-      .delete(transactions)
-      .where(
-        or(
-          reconciles(user, id, onDay(body.date)),
-          body.replaceId
-            ? reconciles(user, id, eq(transactions.id, body.replaceId))
-            : undefined
-        )
-      )
-      .returning({ id: transactions.id })
-    if (body.replaceId && !replaced.some((r) => r.id === body.replaceId))
-      throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+  const replacedOne = body.replaceId
+    ? reconciles(user, id, eq(transactions.id, body.replaceId))
+    : undefined
 
-    const difference = roundTo(
-      body.balance - (await accountBalance(user, id, body.date, tx))
-    )
-    if (!difference) return
-    await tx.insert(transactions).values({
-      userId: user.userId,
-      accountId: id,
-      name: 'Wyrównanie salda',
-      type: TRANSACTION_TYPES.ADJUSTMENT,
-      amount: String(difference),
-      date: new Date(body.date),
+  await db
+    .transaction(async (tx) => {
+      await user.requireOwned({ accounts: [id] }, tx)
+      const days = [new Date(body.date)]
+      if (replacedOne) {
+        const [old] = await tx
+          .select({ date: transactions.date })
+          .from(transactions)
+          .where(replacedOne)
+        if (!old) throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
+        days.push(old.date)
+      }
+      const keep = await keepReconciles(
+        user,
+        tx,
+        days.map((date) => ({ accountId: id, date }))
+      )
+
+      await tx
+        .delete(transactions)
+        .where(or(reconciles(user, id, onDay(body.date)), replacedOne))
+
+      const difference = roundTo(
+        body.balance - (await accountBalance(user, id, body.date, tx))
+      )
+      // kept at 0 too: the day's balance stays confirmed
+      await tx.insert(transactions).values({
+        userId: user.userId,
+        accountId: id,
+        name: 'Wyrównanie salda',
+        type: TRANSACTION_TYPES.ADJUSTMENT,
+        amount: String(difference),
+        date: new Date(body.date),
+      })
+      await keep()
     })
-  })
+    .catch((e) => {
+      // the same day reconciled at once from elsewhere
+      if (isUniqueViolation(e)) throw apiError(409, ERROR_CODES.CONCURRENT_EDIT)
+      throw e
+    })
 }
 
 const ownSide = alias(transactions, 'own_side')
@@ -329,7 +433,9 @@ export const deleteAccount = async (
 ) => {
   await db.transaction(async (tx) => {
     if (withTransfers) {
+      const keep = await keepReconciles(user, tx, [], otherSidesOf(user, id))
       await tx.delete(transactions).where(otherSidesOf(user, id))
+      await keep()
     } else {
       const [transfer] = await tx
         .select({ id: transactions.id })

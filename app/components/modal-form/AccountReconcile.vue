@@ -70,11 +70,8 @@ const { loading, onSubmit, formId } = useModalForm<ReconcileBody>(state, {
     await store.fetchAccounts({ force: true })
   },
   success: () => {
-    if (difference.value !== 0)
-      return row ? 'Korekta została zaktualizowana' : 'Saldo zostało wyrównane'
-    return row
-      ? 'Saldo jest zgodne, korekta została usunięta'
-      : 'Saldo jest zgodne, korekta nie była potrzebna'
+    if (difference.value === 0) return 'Saldo jest zgodne z rzeczywistym stanem'
+    return row ? 'Korekta została zaktualizowana' : 'Saldo zostało wyrównane'
   },
   error: row
     ? 'Nie udało się zaktualizować korekty'

@@ -37,7 +37,7 @@ export const getMonthlyAnalysis = async (
     db
       .select({
         month: txMonth,
-        delta: sql<string>`sum(${balanceDeltaSql})`,
+        delta: sql<string>`sum(${balanceDeltaSql} + ${unvaluedTradeSql(user)})`,
         adjustments: sql<string>`sum(case when ${transactions.type} = ${TRANSACTION_TYPES.ADJUSTMENT} then ${transactions.amount} else 0 end)`,
         // a trade from outside the app brings in (or takes out) an asset
         outside: sql<string>`sum(case when ${transactions.accountId} is null then case when ${transactions.type} = ${TRANSACTION_TYPES.INVESTMENT_BUY} then ${transactions.amount} else -${transactions.amount} end else 0 end)`,

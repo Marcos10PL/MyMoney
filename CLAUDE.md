@@ -47,9 +47,9 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 - PUT and DELETE don't pre-select: `update/delete ... where(user.one(table, id)).returning()`, empty result = 404.
 - Errors: `throw apiError(status, ERROR_CODES.X, params?)`; codes in `shared/utils/errors.ts`. The app turns a code into Polish with `errorMessage(e, fallback)` (`app/utils/errors.ts`); only codes the user can act on get their own sentence.
 - Creating a record calls `requireBelowLimit(user, resource)` first. Limits live in `user_limits`: the row without `user_id` holds the defaults, a user's row overrides single columns; both change without a deploy (Drizzle Studio or SQL). A new resource needs a column and a counter in `server/utils/services/limits.ts`.
-- Balances are the sum of transactions (`balanceDeltaSql`). An `adjustment` has a signed amount and stays out of income and expense; an account's opening balance is its one `isOpening` adjustment, a reconcile adds another. A trade without an account comes from outside the app: it counts in Wkład and moves no balance.
+- Balances are the sum of transactions (`balanceDeltaSql`). An `adjustment` has a signed amount and stays out of income and expense; an account's opening balance is its one `isOpening` adjustment, a reconcile adds another (0 too) and keeps its day's balance: whatever changes transactions on or before that day wraps the change in `keepReconciles`. A trade without an account comes from outside the app: it counts in Wkład and moves no balance.
 - Joins use an explicit `db.select({...}).leftJoin(...)` (no Drizzle relations, so no `db.query.with`).
-- Types: raw rows `App*` in `shared/types/entities.ts`, response shapes in `shared/types/dto.ts`. DTOs describe the JSON: a day is `YYYY-MM-DD` (mappers call `utcDay(date)`; forms send the day, `new Date(day)` stores it), a moment an ISO string, so the app needs no casts.
+- Types: raw rows `App*` in `shared/types/entities.ts`, response shapes in `shared/types/dto.ts`. DTOs describe the JSON: a day is `YYYY-MM-DD` (mappers call `utcDay(date)`; forms send the day, `new Date(day)` stores it; a check keeps `transactions.date` at UTC midnight), a moment an ISO string, so the app needs no casts.
 
 ## UI conventions
 
