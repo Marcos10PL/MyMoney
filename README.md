@@ -15,6 +15,7 @@ A personal finance app for tracking bank accounts, transactions, loans and inves
 - **MCP server**: an AI assistant (e.g. Claude) can read balances and transactions and add or update transactions, authorised by a per-user token.
 - **Per-user limits**: caps on how many records a user can create, changed in the database without a deploy.
 - **Preferences**: stored per user: theme, hiding amounts, account grouping, collapsed category lists.
+- **Accessibility**: page titles, one `h1` per page, labelled controls and states for screen readers, keyboard focus, and text colours that meet WCAG AA contrast in both themes.
 
 ## Table of Contents
 
@@ -265,6 +266,8 @@ No balance is stored. An account's balance is the sum of its transactions, compu
 - outgoing: `accountId = from`, `toAccountId = to`;
 - incoming: `accountId = to`, `toAccountId = null`.
 
+**Loans**: a `loan_returned` points at its `loan_given` and cannot exceed what is still owed. A loan that has returns cannot be edited below their sum or changed to another type.
+
 **Adjustments** have a signed amount and no category, and stay out of income and expense:
 
 - **Opening balance**: the account's one adjustment with `isOpening = true` (a partial unique index allows one per account). It is set from the account form (amount and date). When a transaction is dated before it, the form offers to move the opening to that day.
@@ -277,7 +280,7 @@ No balance is stored. An account's balance is the sum of its transactions, compu
 - **Net invested** = buys − sells; for an account in a portfolio, its balance.
 - **Return** = current value − net invested.
 - **Return %** = gain / (start value + net invested).
-- An asset's value is its latest valuation (snapshot), or what was paid while it has none. A buy or sell can save a new valuation dated the same day as the trade.
+- An asset's value is its latest valuation (snapshot), or what was paid while it has none. In the net-worth history it counts at cost until its first valuation, so a buy dated earlier moves cash into the asset instead of lowering net worth. A buy or sell can save a new valuation dated the same day as the trade.
 
 **Analysis** computes each month's change in wealth from all transactions except opening balances and outside trades, which are the starting state. Reconcile adjustments are shown separately, and the invested part is wealth change − savings − adjustments.
 
