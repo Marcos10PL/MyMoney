@@ -8,7 +8,7 @@ const totalOwed = computed(() => sumBy(debtors, (d) => d.amountToPay))
 <template>
   <button
     type="button"
-    class="w-full flex items-center justify-between rounded-xl ring ring-warning/40 bg-warning/10 px-4 py-3 text-sm text-amber-700 dark:text-warning hover:bg-warning/15 transition-colors cursor-pointer"
+    class="w-full flex items-center justify-between rounded-xl ring ring-warning/40 bg-warning/10 px-4 py-3 text-sm text-mm-warning-text hover:bg-warning/15 transition-colors cursor-pointer"
     @click="openDebtors({ debtors, totalOwed })"
   >
     <span>Do odzyskania ({{ debtors.length }})</span>

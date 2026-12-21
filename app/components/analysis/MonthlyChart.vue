@@ -9,7 +9,7 @@ const { months, loading = false } = defineProps<{
 const { isDark, palette, money, hideAmounts, baseOptions } = useChartTheme()
 
 const COLORS = {
-  income: '#00c875',
+  income: '#00a155',
   expense: '#e06a7a',
   saldo: '#8b5cf6',
 }
@@ -111,7 +111,11 @@ const tipFoot = (label: string, text: string) =>
   `<span>${label}</span><strong style="display:inline">${text}</strong></div>`
 
 const chartOptions = computed<ApexOptions>(() => ({
-  ...baseOptions('line', true),
+  ...baseOptions(
+    'line',
+    true,
+    'Przychody, wydatki i saldo w kolejnych miesiącach; liczby w tabeli poniżej'
+  ),
   colors: [COLORS.income, COLORS.expense, COLORS.saldo],
   plotOptions: {
     bar: {
@@ -149,7 +153,8 @@ const chartOptions = computed<ApexOptions>(() => ({
     labels: {
       show: !hideAmounts.value,
       style: { colors: palette.value.label, fontSize: '11px' },
-      formatter: (v: number) => formatCompact(v),
+      formatter: (v: number) =>
+        hideAmounts.value ? '•••••' : formatCompact(v),
     },
   },
   // the legend sits below the chart, as on the other charts
@@ -196,7 +201,7 @@ const chartOptions = computed<ApexOptions>(() => ({
   <UiPanel :title="TITLES[step]">
     <div class="h-72 -mx-1">
       <ClientOnly>
-        <USkeleton v-if="loading" class="h-full w-full rounded-xl" />
+        <UiSkeleton v-if="loading" class="h-full w-full rounded-xl" />
         <apexchart
           v-else
           type="line"
@@ -205,7 +210,7 @@ const chartOptions = computed<ApexOptions>(() => ({
           :series="series"
         />
         <template #fallback>
-          <USkeleton class="h-full w-full rounded-xl" />
+          <UiSkeleton class="h-full w-full rounded-xl" />
         </template>
       </ClientOnly>
     </div>

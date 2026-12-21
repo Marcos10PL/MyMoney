@@ -11,6 +11,7 @@ const {
   title?: string
   subtitle?: string
   icon?: string
+  iconLabel?: string
   iconClass?: string
   round?: boolean
   titleClass?: string
@@ -49,7 +50,7 @@ const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
       @click="clickable && !loading && emit('click')"
     >
       <template v-if="loading">
-        <USkeleton
+        <UiSkeleton
           v-if="hasIcon"
           class="size-9 shrink-0"
           :class="round ? 'rounded-full' : 'rounded-lg'"
@@ -62,7 +63,7 @@ const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
             width="w-1/4"
           />
         </div>
-        <USkeleton v-if="slots.trailing" class="h-4 w-20 shrink-0" />
+        <UiSkeleton v-if="slots.trailing" class="h-4 w-20 shrink-0" />
       </template>
 
       <template v-else>
@@ -74,6 +75,7 @@ const hasSubtitle = computed(() => subtitle !== undefined || !!slots.subtitle)
           <slot name="icon">
             <UIcon v-if="icon" :name="icon" class="size-4" />
           </slot>
+          <span v-if="iconLabel" class="sr-only">{{ iconLabel }}</span>
         </span>
         <div class="min-w-0 flex-1">
           <p class="truncate" :class="titleClass">{{ title }}</p>

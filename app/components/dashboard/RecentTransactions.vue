@@ -45,6 +45,7 @@ const formatDay = (day: string) => {
         :key="t.id"
         :title="t.name"
         :icon="TRANSACTION_TYPE_VISUALS[t.type].icon"
+        :icon-label="TRANSACTION_TYPES_LABELS[t.type]"
         :icon-class="TRANSACTION_TYPE_VISUALS[t.type].box"
       >
         <template #subtitle>

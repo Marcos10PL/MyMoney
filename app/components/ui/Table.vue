@@ -27,6 +27,7 @@ defineSlots<
   >
 >()
 const slots = useSlots()
+const attrs = useAttrs()
 
 const placeholders = computed(() => skeleton || (loading && !data.length))
 
@@ -52,6 +53,12 @@ const placeholderColumns = computed<TableColumn<T>[]>(() =>
     return { ...c, cell }
   })
 )
+// placeholder rows are not rows to open
+const passedAttrs = computed(() => {
+  if (!placeholders.value) return attrs
+  const { onSelect: _, ...rest } = attrs
+  return rest
+})
 const shownSlots = computed(() =>
   Object.keys(slots).filter(
     (name) => !placeholders.value || !name.endsWith('-cell')
@@ -61,7 +68,8 @@ const shownSlots = computed(() =>
 
 <template>
   <UTable
-    v-bind="$attrs"
+    v-bind="passedAttrs"
+    :aria-busy="placeholders || undefined"
     :data="placeholders ? placeholderRows : data"
     :columns="placeholders ? placeholderColumns : columns"
     :loading

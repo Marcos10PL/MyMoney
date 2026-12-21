@@ -60,7 +60,7 @@ const hasHeader = computed(
           :to="linkTo"
           class="text-[13px] font-medium text-mm-violet-light hover:text-highlighted transition-colors"
         >
-          {{ linkLabel }} →
+          {{ linkLabel }} <span aria-hidden="true">→</span>
         </NuxtLink>
       </div>
     </div>

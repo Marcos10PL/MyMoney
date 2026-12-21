@@ -19,7 +19,7 @@ const initials = (name: string) =>
           color="warning"
           variant="soft"
           size="sm"
-          class="bg-warning/20 text-amber-700 dark:text-warning tabular-nums"
+          class="bg-warning/20 text-mm-warning-text tabular-nums"
         >
           {{ debtors.length }}
         </UBadge>
@@ -32,7 +32,7 @@ const initials = (name: string) =>
           v-for="debtor in debtors"
           :key="debtor.counterparty"
           :title="debtor.counterparty"
-          icon-class="bg-warning/15 text-amber-700 dark:text-warning"
+          icon-class="bg-warning/15 text-mm-warning-text"
           round
         >
           <template #icon>
@@ -42,7 +42,7 @@ const initials = (name: string) =>
           </template>
           <template #trailing>
             <span
-              class="text-sm font-semibold tabular-nums text-amber-700 dark:text-warning"
+              class="text-sm font-semibold tabular-nums text-mm-warning-text"
             >
               <UiAmount :value="debtor.amountToPay" />
             </span>
@@ -53,7 +53,7 @@ const initials = (name: string) =>
 
     <template #footer>
       <span class="mm-label">Łącznie do odzyskania</span>
-      <span class="font-bold tabular-nums text-amber-700 dark:text-warning">
+      <span class="font-bold tabular-nums text-mm-warning-text">
         <UiAmount :value="totalOwed" />
       </span>
     </template>

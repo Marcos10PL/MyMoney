@@ -97,7 +97,7 @@ const columns: TableColumn<Row>[] = [
   { id: 'entry', header: 'Wpis' },
   { id: 'amount', header: 'Kwota', meta: { class: { th: 'w-36' } } },
   { id: 'date', header: 'Data', meta: { class: { th: 'w-32' } } },
-  { id: 'actions', header: '', meta: { class: { th: 'w-16' } } },
+  { id: 'actions', header: actionsHeader, meta: { class: { th: 'w-16' } } },
 ]
 const SKELETON_CELLS: SkeletonCells = {
   entry: () => entrySkeleton('w-32', 'w-24'),
@@ -225,7 +225,11 @@ const onDelete = (r: Row) => {
 
       <template #actions-cell="{ row }">
         <div class="flex justify-end">
-          <UiActionButton action="delete" @click="onDelete(row.original)" />
+          <UiActionButton
+            action="delete"
+            :subject="row.original.purchase?.name ?? 'Wycena'"
+            @click="onDelete(row.original)"
+          />
         </div>
       </template>
     </UiTable>

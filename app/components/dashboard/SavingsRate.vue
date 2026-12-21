@@ -19,7 +19,7 @@ const { addTransaction } = useModals()
 
 <template>
   <UiPanel title="Stopa oszczędności">
-    <USkeleton v-if="loading" class="flex-1 min-h-25.5 rounded-xl" />
+    <UiSkeleton v-if="loading" class="flex-1 min-h-25.5 rounded-xl" />
     <UiAddTile
       v-else-if="empty"
       label="Dodaj pierwszą transakcję"

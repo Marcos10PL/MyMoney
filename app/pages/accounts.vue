@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Konta' })
 const store = useAccountsStore()
 const banksStore = useBanksStore()
 const {
@@ -238,6 +239,7 @@ const deleteBank = (bank: AppBank) =>
             v-model="bankSearch"
             :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
             placeholder="Szukaj..."
+            aria-label="Szukaj instytucji"
             icon="i-lucide-search"
             class="mb-4.5 w-full"
           />
@@ -253,15 +255,25 @@ const deleteBank = (bank: AppBank) =>
               <template #subtitle>
                 <p class="text-caption text-muted truncate">
                   {{ bankCounts(bank.id).total
-                  }}<template v-if="bankCounts(bank.id).inactive">,</template>
+                  }}<span class="sr-only"> kont</span
+                  ><template v-if="bankCounts(bank.id).inactive">,</template>
                   <span v-if="bankCounts(bank.id).inactive" class="text-dimmed">
-                    {{ ` ${bankCounts(bank.id).inactive}` }}
+                    {{ ` ${bankCounts(bank.id).inactive}`
+                    }}<span class="sr-only"> nieaktywnych</span>
                   </span>
                 </p>
               </template>
               <template #trailing>
-                <UiActionButton action="edit" @click="editBank(bank)" />
-                <UiActionButton action="delete" @click="deleteBank(bank)" />
+                <UiActionButton
+                  action="edit"
+                  :subject="bank.name"
+                  @click="editBank(bank)"
+                />
+                <UiActionButton
+                  action="delete"
+                  :subject="bank.name"
+                  @click="deleteBank(bank)"
+                />
               </template>
             </UiListRow>
           </ul>

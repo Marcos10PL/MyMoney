@@ -31,11 +31,8 @@ const search = ref('')
 
 const formField = inject(formFieldInjectionKey, undefined)
 const hasError = computed(() => !!formField?.value.error)
-if (formField)
-  provide(
-    formFieldInjectionKey,
-    computed(() => ({ ...formField.value, error: undefined }))
-  )
+const field = useFieldAria()
+provide(formFieldInjectionKey, undefined)
 
 const itemCount = computed(() => sumBy(groups, (g) => g.items.length))
 const searchable = computed(() => itemCount.value > SEARCH_FROM)
@@ -125,7 +122,20 @@ const measure = () => {
   ]
   const topOf = (c: HTMLElement) => c.getBoundingClientRect().top
   const top = chips[0] ? topOf(chips[0]) : 0
-  hiddenCount.value = chips.filter((c) => topOf(c) > top + 2).length
+  const hidden = chips.filter((c) => topOf(c) > top + 2)
+  hiddenCount.value = hidden.length
+
+  chips.forEach((c) =>
+    c.toggleAttribute('inert', collapsed.value && hidden.includes(c))
+  )
+  return hidden
+}
+const showAll = () => {
+  const first = measure()[0]
+  expanded.value = true
+  nextTick(() =>
+    first?.querySelector<HTMLElement>('[role="checkbox"]')?.focus()
+  )
 }
 if (collapsible) {
   let observer: ResizeObserver | undefined
@@ -137,7 +147,9 @@ if (collapsible) {
     }
   })
   onBeforeUnmount(() => observer?.disconnect())
-  watch(visibleGroups, () => nextTick(measure), { flush: 'post' })
+  watch([visibleGroups, collapsed], () => nextTick(measure), {
+    flush: 'post',
+  })
 }
 
 const onEnter = (event: KeyboardEvent) => {
@@ -151,6 +163,7 @@ const cardUi = computed(() => {
   const cursor = disabled ? 'cursor-not-allowed' : 'cursor-pointer'
   return {
     fieldset: 'flex flex-wrap gap-2',
+    legend: 'sr-only',
     item: `py-2 px-3 bg-muted ${cursor} has-focus-visible:ring-2 has-focus-visible:ring-primary`,
     label: cursor,
   }
@@ -158,13 +171,20 @@ const cardUi = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col" :class="hasError && 'border-error!'">
+  <div
+    class="flex flex-col"
+    :class="hasError && 'border-error!'"
+    role="group"
+    :aria-labelledby="field.labelId"
+    v-bind="field.attrs"
+  >
     <UInput
       v-if="searchable"
       v-model="search"
       :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
       icon="i-lucide-search"
       :placeholder="searchPlaceholder"
+      :aria-label="searchPlaceholder ?? 'Szukaj'"
       :disabled="disabled || showSkeleton"
       size="lg"
       class="w-full mb-3"
@@ -189,7 +209,7 @@ const cardUi = computed(() => {
         @keydown.enter="onEnter"
       >
         <div v-if="showSkeleton" class="flex flex-wrap gap-2">
-          <USkeleton
+          <UiSkeleton
             v-for="(width, i) in collapsible
               ? SKELETON_WIDTHS.slice(0, 6)
               : SKELETON_WIDTHS"
@@ -202,12 +222,17 @@ const cardUi = computed(() => {
           v-for="(group, index) in visibleGroups"
           :key="group.label ?? index"
         >
-          <p v-if="group.label" class="text-caption text-dimmed mb-1.5">
+          <p
+            v-if="group.label"
+            class="text-caption text-dimmed mb-1.5"
+            aria-hidden="true"
+          >
             {{ group.label }}
           </p>
           <UCheckboxGroup
             v-model="picked"
             :items="group.items"
+            :legend="group.label"
             variant="card"
             orientation="horizontal"
             indicator="hidden"
@@ -227,10 +252,9 @@ const cardUi = computed(() => {
       <button
         v-if="collapsed && hiddenCount"
         type="button"
-        :aria-expanded="false"
         :aria-label="`Pokaż jeszcze ${hiddenCount}`"
         class="shrink-0 h-9.5 px-3 rounded-lg border border-dashed border-accented bg-transparent text-sm font-medium text-mm-violet-light flex items-center gap-1 cursor-pointer transition-colors hover:border-primary/50 hover:bg-primary/8 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        @click="expanded = true"
+        @click="showAll"
       >
         +{{ hiddenCount }}
         <UIcon name="i-lucide-chevron-down" class="size-4" />

@@ -42,7 +42,7 @@ const figures = computed(() => [
     }"
   >
     <div class="flex items-center gap-3 min-w-0">
-      <USkeleton v-if="loading" class="size-9 rounded-lg shrink-0" />
+      <UiSkeleton v-if="loading" class="size-9 rounded-lg shrink-0" />
       <span
         v-else-if="asset"
         class="size-9 rounded-lg flex items-center justify-center shrink-0"
@@ -56,10 +56,10 @@ const figures = computed(() => [
           <UiSkeletonText class="text-caption" width="w-24" />
         </template>
         <template v-else-if="asset">
-          <h1 class="flex items-center gap-1 min-w-0">
-            <span class="font-semibold text-highlighted truncate">
+          <div class="flex items-center gap-1 min-w-0">
+            <h1 class="font-semibold text-highlighted truncate">
               {{ asset.name }}
-            </span>
+            </h1>
             <!-- one line high: the button may stick out, not push -->
             <span v-if="asset.description" class="h-6 flex items-center">
               <UiInfoPopover
@@ -70,7 +70,7 @@ const figures = computed(() => [
                 align="start"
               />
             </span>
-          </h1>
+          </div>
           <p class="text-caption text-muted truncate">
             {{ ASSET_TYPE_META[asset.type].label }}
           </p>
@@ -124,7 +124,7 @@ const figures = computed(() => [
       <template v-else>
         <p
           class="text-caption flex items-center gap-1.5"
-          :class="valuationNote.warn ? 'text-warning' : 'text-muted'"
+          :class="valuationNote.warn ? 'text-mm-warning-text' : 'text-muted'"
         >
           <UIcon
             v-if="valuationNote.warn"

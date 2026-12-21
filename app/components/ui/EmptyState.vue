@@ -1,5 +1,9 @@
+<script setup lang="ts">
+const { as = 'p' } = defineProps<{ as?: string }>()
+</script>
+
 <template>
-  <p class="text-sm text-dimmed my-auto py-8 text-center">
+  <component :is="as" class="text-sm text-dimmed my-auto py-8 text-center">
     <slot />
-  </p>
+  </component>
 </template>

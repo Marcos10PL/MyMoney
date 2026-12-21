@@ -1,3 +1,7 @@
+const FIELD_BORDER = {
+  variant: { outline: 'ring-mm-field-border' },
+}
+
 export default defineAppConfig({
   ui: {
     colors: {
@@ -35,43 +39,47 @@ export default defineAppConfig({
           color: 'neutral',
           variant: 'soft',
           class:
-            'text-toned bg-primary/8 hover:bg-primary/15 hover:text-mm-violet-light active:bg-primary/15 disabled:bg-primary/8 aria-disabled:bg-primary/8 outline-primary/25',
+            'text-toned bg-primary/8 hover:bg-primary/15 hover:text-mm-violet-light active:bg-primary/15 disabled:bg-primary/8 aria-disabled:bg-primary/8 outline-primary',
         },
         {
           color: 'neutral',
           variant: 'ghost',
           class:
-            'text-toned hover:bg-primary/10 hover:text-mm-violet-light active:bg-primary/10 outline-primary/25',
+            'text-toned hover:bg-primary/10 hover:text-mm-violet-light active:bg-primary/10 outline-primary',
         },
         {
           color: 'neutral',
           variant: 'outline',
           class:
-            'ring-primary/25 text-default bg-transparent hover:bg-primary/8 hover:text-mm-violet-light active:bg-primary/8 disabled:bg-transparent aria-disabled:bg-transparent outline-primary/25 focus-visible:ring-primary',
+            'ring-primary/25 text-default bg-transparent hover:bg-primary/8 hover:text-mm-violet-light active:bg-primary/8 disabled:bg-transparent aria-disabled:bg-transparent outline-primary focus-visible:ring-primary',
         },
         {
           color: 'neutral',
           variant: 'subtle',
           class:
-            'ring-primary/20 text-default bg-primary/8 hover:bg-primary/15 hover:text-mm-violet-light active:bg-primary/15 disabled:bg-primary/8 aria-disabled:bg-primary/8 outline-primary/25 focus-visible:ring-primary',
+            'ring-primary/20 text-default bg-primary/8 hover:bg-primary/15 hover:text-mm-violet-light active:bg-primary/15 disabled:bg-primary/8 aria-disabled:bg-primary/8 outline-primary focus-visible:ring-primary',
         },
       ],
     },
 
     input: {
       slots: { base: 'rounded-lg max-sm:text-base' },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
     },
     inputNumber: {
       slots: { base: 'rounded-lg max-sm:text-base' },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
     },
     inputMenu: {
       slots: { base: 'rounded-lg max-sm:text-base', content: 'bg-muted' },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
     },
     textarea: {
       slots: { base: 'rounded-lg max-sm:text-base' },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
     },
     select: {
@@ -79,6 +87,7 @@ export default defineAppConfig({
         base: 'rounded-lg max-sm:text-base',
         content: 'rounded-lg bg-muted',
       },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
     },
     selectMenu: {
@@ -86,7 +95,18 @@ export default defineAppConfig({
         base: 'rounded-lg max-sm:text-base',
         content: 'rounded-lg bg-muted',
       },
+      variants: FIELD_BORDER,
       defaultVariants: { size: 'lg' },
+    },
+
+    alert: {
+      compoundVariants: [
+        {
+          color: 'warning',
+          variant: 'subtle',
+          class: { root: 'text-mm-warning-text' },
+        },
+      ],
     },
 
     modal: {
@@ -112,7 +132,7 @@ export default defineAppConfig({
         th: 'px-4 py-2.5 first:ps-5 last:pe-5 text-(length:--text-caption) leading-(--text-caption--line-height) font-semibold text-muted',
         td: 'px-4 py-3 first:ps-5 last:pe-5',
         tbody:
-          '[&>tr]:data-[selectable=true]:hover:bg-mm-inset-hover/60 [&>tr]:data-[selectable=true]:cursor-pointer [&>tr]:transition-[background-color] [&>tr:has(>td[colspan]:empty)]:hidden',
+          '[&>tr]:data-[selectable=true]:outline-primary [&>tr]:data-[selectable=true]:hover:bg-mm-inset-hover/60 [&>tr]:data-[selectable=true]:cursor-pointer [&>tr]:transition-[background-color] [&>tr:has(>td[colspan]:empty)]:hidden',
         empty: 'py-8 text-sm text-dimmed',
       },
     },
@@ -144,7 +164,7 @@ export default defineAppConfig({
         variant: {
           pill: {
             list: 'bg-mm-inset rounded-lg',
-            indicator: 'rounded-md shadow-xs dark:bg-mm-violet-light',
+            indicator: 'rounded-md shadow-xs bg-mm-violet-light',
           },
         },
       },

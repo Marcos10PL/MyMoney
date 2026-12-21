@@ -51,7 +51,7 @@ const subtitle = (a: AccountStats) =>
         <template #subtitle>
           <p
             v-if="a.daysLeft !== null && a.daysLeft >= 0"
-            class="text-caption text-warning truncate"
+            class="text-caption text-mm-warning-text truncate"
           >
             kończy się za {{ a.daysLeft }}
             {{ plural(a.daysLeft, ['dzień', 'dni', 'dni']) }}

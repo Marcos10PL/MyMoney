@@ -90,7 +90,7 @@ const columns: TableColumn<Row>[] = [
     header: c.label,
     meta: { class: right },
   })),
-  { id: 'actions', header: '', meta: { class: { td: 'w-0' } } },
+  { id: 'actions', header: actionsHeader, meta: { class: { td: 'w-0' } } },
 ]
 
 const SKELETON_CELLS: SkeletonCells = {
@@ -127,7 +127,8 @@ const sectionFigures = (s: PortfolioSection): Record<FigureId, Figure> => ({
   target: { value: target(s) },
   drift: {
     value: s.drift === null ? '—' : formatSignedPercent(s.drift, 1, ' p.p.'),
-    class: s.isDrifting ? 'text-warning font-medium' : '',
+    class: s.isDrifting ? 'text-mm-warning-text font-medium' : '',
+    note: s.isDrifting ? 'poza tolerancją' : undefined,
   },
 })
 
@@ -205,6 +206,13 @@ const overText = (by: number) =>
               class="size-4 text-dimmed shrink-0 -ms-1 transition-transform"
               :class="row.getIsExpanded() && 'rotate-90'"
             />
+            <span v-if="!row.original.item" class="sr-only">{{
+              !row.getCanExpand()
+                ? 'pusta, dodaj'
+                : row.getIsExpanded()
+                  ? 'rozwinięte'
+                  : 'zwinięte'
+            }}</span>
             <span
               class="size-2.5 rounded-sm shrink-0"
               :style="{ background: sectionColor(row.original.index) }"
@@ -228,6 +236,9 @@ const overText = (by: number) =>
             >
               <UIcon name="i-lucide-triangle-alert" class="size-4 text-error" />
             </UTooltip>
+            <span v-if="overBy(row.original) != null" class="sr-only">
+              {{ overText(overBy(row.original)!) }}
+            </span>
             <UiAmount
               :class="
                 row.depth ? 'text-toned' : 'font-semibold text-highlighted'

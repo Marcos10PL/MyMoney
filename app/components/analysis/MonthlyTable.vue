@@ -199,6 +199,9 @@ const monthLink = (m: AnalysisMonth) =>
             <span class="font-normal text-dimmed">
               ({{ row.original.months.length }} mies.)
             </span>
+            <span class="sr-only">{{
+              row.getIsExpanded() ? 'rozwinięte' : 'zwinięte'
+            }}</span>
           </span>
           <template v-else>
             <NuxtLink

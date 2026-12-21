@@ -16,6 +16,8 @@ const {
   loading = false,
   disabled = false,
   count,
+  subject,
+  expanded,
 } = defineProps<{
   action?: keyof typeof ACTIONS
   icon?: string
@@ -25,6 +27,8 @@ const {
   loading?: boolean
   disabled?: boolean
   count?: number
+  subject?: string
+  expanded?: boolean
 }>()
 const emit = defineEmits<{ click: [] }>()
 
@@ -46,7 +50,8 @@ const text = computed(() => label ?? preset.value?.label ?? '')
       :to="to"
       :loading="loading"
       :disabled="disabled || loading"
-      :aria-label="text"
+      :aria-label="subject ? `${text}: ${subject}` : text"
+      :aria-expanded="expanded"
       @click="emit('click')"
     />
   </UTooltip>

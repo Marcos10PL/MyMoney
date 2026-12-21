@@ -18,23 +18,28 @@ const sparkColor = computed(() =>
 </script>
 
 <template>
-  <NuxtLink
-    :to="`${LINKS.PORTFOLIOS}/${portfolio.id}`"
-    class="flex flex-col gap-4 min-h-72 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+  <div
+    role="group"
+    :aria-label="portfolio.name"
+    class="relative flex flex-col gap-4 min-h-72 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
   >
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
-        <p class="font-semibold text-highlighted truncate">
+        <NuxtLink
+          :to="`${LINKS.PORTFOLIOS}/${portfolio.id}`"
+          data-open
+          class="block font-semibold text-highlighted truncate outline-none after:absolute after:inset-0 after:rounded-xl"
+        >
           {{ portfolio.name }}
-        </p>
+        </NuxtLink>
         <p class="text-caption text-muted truncate">
           {{ counts.count
-          }}<span v-if="counts.drift" class="text-warning">{{
+          }}<span v-if="counts.drift" class="text-mm-warning-text">{{
             counts.drift
           }}</span>
         </p>
       </div>
-      <UiCardActions @click.prevent>
+      <UiCardActions class="relative">
         <UiActionButton
           icon="i-lucide-calculator"
           label="Symulator wpłaty"
@@ -85,5 +90,5 @@ const sparkColor = computed(() =>
     <div v-else class="flex-1" />
 
     <PortfoliosStructureBar :sections="portfolio.sections" />
-  </NuxtLink>
+  </div>
 </template>

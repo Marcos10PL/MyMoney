@@ -70,7 +70,12 @@ const onConfirm = () => {
           Tej operacji nie można cofnąć.
         </p>
         <template v-if="count">
-          <URadioGroup v-model="state.mode" :items="MODES" variant="card" />
+          <URadioGroup
+            v-model="state.mode"
+            :items="MODES"
+            variant="card"
+            aria-label="Co zrobić z transakcjami"
+          />
           <UiWarning v-if="state.mode === 'delete'"
             >Transakcje tej kategorii zostaną bezpowrotnie usunięte</UiWarning
           >

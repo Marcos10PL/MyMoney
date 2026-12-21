@@ -6,15 +6,8 @@ const emit = defineEmits<{ click: [] }>()
 </script>
 
 <template>
-  <UDropdownMenu
-    v-if="items"
-    :items="items"
-    :content="{
-      align: 'start',
-      onCloseAutoFocus: (e: Event) => e.preventDefault(),
-    }"
-  >
-    <UTooltip :text="label">
+  <UDropdownMenu v-if="items" :items="items" :content="{ align: 'start' }">
+    <UTooltip :text="label" ignore-non-keyboard-focus>
       <UButton
         icon="i-lucide-plus"
         size="xs"

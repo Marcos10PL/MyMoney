@@ -20,6 +20,7 @@ const {
 }>()
 
 const model = defineModel<T | T[]>()
+const field = useFieldAria()
 
 const isPicked = (value: T) =>
   multiple
@@ -34,7 +35,12 @@ const pick = (value: T) => {
 </script>
 
 <template>
-  <div class="grid gap-2">
+  <div
+    class="grid gap-2"
+    role="group"
+    :aria-labelledby="field.labelId"
+    v-bind="field.attrs"
+  >
     <button
       v-for="(item, index) in items"
       :key="item.value"

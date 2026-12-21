@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Aktywa' })
 const store = useAssetsStore()
 const { openAsset, openAssetDelete, openAssetValue, openInvestmentBuy } =
   useModals()
@@ -136,7 +137,7 @@ const deleteAsset = async (asset: Asset) => {
                   <UiSkeletonText class="text-xl font-bold" width="w-36" />
                   <UiSkeletonText class="text-sm font-medium" width="w-24" />
                 </div>
-                <USkeleton class="flex-1 max-w-48 h-12 ms-auto rounded-lg" />
+                <UiSkeleton class="flex-1 max-w-48 h-12 ms-auto rounded-lg" />
               </div>
             </UiCardSkeleton>
           </div>

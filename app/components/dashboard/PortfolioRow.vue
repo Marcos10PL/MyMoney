@@ -24,7 +24,7 @@ const counts = computed(() => portfolioCounts(portfolio))
       </p>
       <p class="text-caption text-muted truncate">
         {{ counts.count
-        }}<span v-if="counts.drift" class="text-warning">{{
+        }}<span v-if="counts.drift" class="text-mm-warning-text">{{
           counts.drift
         }}</span>
       </p>

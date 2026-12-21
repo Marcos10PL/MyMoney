@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Portfele' })
 const { openPortfolio, openDepositSimulator, confirmDelete } = useModals()
 
 const { data, loading: showSkeleton, refresh } = usePortfolios()

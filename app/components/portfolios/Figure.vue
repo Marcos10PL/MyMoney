@@ -5,6 +5,7 @@ export type Figure = {
   signed?: boolean
   percent?: number | null
   class?: string
+  note?: string
 }
 const { tone = 'text-toned' } = defineProps<{ figure: Figure; tone?: string }>()
 </script>
@@ -22,5 +23,6 @@ const { tone = 'text-toned' } = defineProps<{ figure: Figure; tone?: string }>()
     <span v-if="figure.percent != null" class="ms-1.5 text-xs">
       {{ formatSignedPercent(figure.percent) }}
     </span>
+    <span v-if="figure.note" class="sr-only">, {{ figure.note }}</span>
   </span>
 </template>

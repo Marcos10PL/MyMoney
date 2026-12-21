@@ -129,10 +129,17 @@ const monthLabel = (ts: number, withYear = false) =>
     ...(withYear && { year: 'numeric' }),
   })
 
-const { isDark, money, areaOptions } = useChartTheme()
+const { isDark, money, describe, areaOptions } = useChartTheme()
 
 const chartOptions = computed<ApexOptions>(() => ({
-  ...areaOptions((ts) => monthLabel(ts)),
+  ...areaOptions(
+    (ts) => monthLabel(ts),
+    true,
+    describe(
+      'Majątek netto',
+      (series.value[0]?.data ?? []).map((p) => p.y)
+    )
+  ),
   tooltip: {
     theme: isDark.value ? 'dark' : 'light',
     custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
@@ -157,7 +164,7 @@ const chartOptions = computed<ApexOptions>(() => ({
             <p class="mm-label text-mm-violet-light!">Majątek netto</p>
 
             <!-- = number height: 2.5/3.5rem × 1.1 line-height -->
-            <USkeleton
+            <UiSkeleton
               v-if="loading"
               class="h-11 @lg:h-[3.85rem] w-80 max-w-full mt-1 rounded-xl"
             />
@@ -190,7 +197,7 @@ const chartOptions = computed<ApexOptions>(() => ({
 
         <div class="mt-4 h-56 -mx-1">
           <ClientOnly>
-            <USkeleton v-if="loading" class="h-full w-full rounded-xl" />
+            <UiSkeleton v-if="loading" class="h-full w-full rounded-xl" />
             <apexchart
               v-else-if="hasChartData"
               type="area"
@@ -205,7 +212,7 @@ const chartOptions = computed<ApexOptions>(() => ({
               Brak danych w tym okresie
             </div>
             <template #fallback>
-              <USkeleton class="h-full w-full rounded-xl" />
+              <UiSkeleton class="h-full w-full rounded-xl" />
             </template>
           </ClientOnly>
         </div>
@@ -248,7 +255,7 @@ const chartOptions = computed<ApexOptions>(() => ({
           </div>
         </div>
 
-        <USkeleton v-if="loading && hadDebtors" class="h-11 rounded-xl" />
+        <UiSkeleton v-if="loading && hadDebtors" class="h-11 rounded-xl" />
         <DashboardDebtorsButton
           v-else-if="stats?.debtors.length"
           :debtors="stats.debtors"
@@ -256,7 +263,7 @@ const chartOptions = computed<ApexOptions>(() => ({
 
         <div class="flex flex-col gap-2">
           <template v-if="loading">
-            <USkeleton v-for="i in 2" :key="i" class="h-11 rounded-xl" />
+            <UiSkeleton v-for="i in 2" :key="i" class="h-11 rounded-xl" />
           </template>
           <div
             v-for="m in monthChanges"

@@ -34,14 +34,8 @@ const items = computed<DropdownMenuItem[][]>(() => {
 </script>
 
 <template>
-  <UDropdownMenu
-    :items="items"
-    :content="{
-      align: 'end',
-      onCloseAutoFocus: (e: Event) => e.preventDefault(),
-    }"
-  >
-    <UTooltip :text="label">
+  <UDropdownMenu :items="items" :content="{ align: 'end' }">
+    <UTooltip :text="label" ignore-non-keyboard-focus>
       <UButton
         icon="i-lucide-ellipsis-vertical"
         color="neutral"

@@ -40,6 +40,7 @@ const QUICK_DATES = [
           :color="date?.compare(q.value) === 0 ? 'primary' : 'neutral'"
           variant="soft"
           :disabled
+          :aria-pressed="date?.compare(q.value) === 0"
           @click="date = q.value"
         />
       </span>

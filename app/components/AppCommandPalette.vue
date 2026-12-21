@@ -196,7 +196,11 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => [
 </script>
 
 <template>
-  <UModal v-model:open="open" :ui="{ content: 'sm:max-w-xl rounded-2xl' }">
+  <UModal
+    v-model:open="open"
+    title="Wyszukiwanie"
+    :ui="{ content: 'sm:max-w-xl rounded-2xl' }"
+  >
     <template #content>
       <UCommandPalette
         v-model:search-term="searchTerm"

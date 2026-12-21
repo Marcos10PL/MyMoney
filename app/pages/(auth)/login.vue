@@ -2,6 +2,8 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { loginSchema, type LoginBody } from '#shared/schemas'
 
+useHead({ title: 'Logowanie' })
+
 definePageMeta({ layout: 'auth' })
 
 const { fetch: refreshSession } = useUserSession()
@@ -55,11 +57,13 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
     :disabled="loading"
     @submit="onSubmit"
   >
+    <h1 class="sr-only">Logowanie</h1>
     <UiInput
       v-model="state.login"
       :max-length="VALIDATION.LOGIN_MAX_LENGTH"
       name="login"
       placeholder="Login"
+      autocomplete="username"
     />
 
     <UiInput
@@ -68,6 +72,7 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
       name="password"
       type="password"
       placeholder="Hasło"
+      autocomplete="current-password"
     />
 
     <UButton type="submit" :loading="loading" block> Zaloguj się </UButton>

@@ -108,10 +108,10 @@ const openAll = () =>
     >
       <template v-for="i in limit" :key="i">
         <div class="h-5 flex items-center">
-          <USkeleton class="h-3.5 w-3/4" />
+          <UiSkeleton class="h-3.5 w-3/4" />
         </div>
-        <USkeleton class="h-5 rounded-md" />
-        <USkeleton class="h-3.5 w-12" />
+        <UiSkeleton class="h-5 rounded-md" />
+        <UiSkeleton class="h-3.5 w-12" />
       </template>
     </div>
     <template v-else-if="rows.length">
@@ -140,8 +140,10 @@ const openAll = () =>
             "
             :role="selectable ? 'button' : undefined"
             :tabindex="selectable ? 0 : undefined"
+            :aria-pressed="selectable ? isSelected(row) : undefined"
             @click="onSelect(row)"
             @keydown.enter="onSelect(row)"
+            @keydown.space.prevent="onSelect(row)"
           >
             <DashboardCategoryBar :row :max :bar-class="barClass" :suffix />
           </li>

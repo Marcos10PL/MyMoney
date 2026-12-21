@@ -64,28 +64,33 @@ server/api/[resource]/index.get.ts | index.post.ts | [id]/index.put.ts | [id]/in
 - Return is called **„Zwrot”**: the amount, then a smaller percent in `<span class="ms-1.5 text-xs">` (or `text-sm font-medium` next to large figures), no parentheses. `netClass(value)` colours it.
 - What went in is **„Wkład”** (buys minus sells; an account counts its balance). Return % = gain / (start value + net invested).
 - Amounts go through `UiAmount` (respects "hide amounts").
-- Messages are short, natural and impersonal ("Dostępne do przydziału: …", not "Masz …"). Warnings that are not the user's mistake are yellow: a message is a `UiWarning`, a single figure `text-warning`; input errors red.
+- Messages are short, natural and impersonal ("Dostępne do przydziału: …", not "Masz …"). Warnings that are not the user's mistake are yellow: a message is a `UiWarning`, a single figure `text-mm-warning-text` (amber in light mode, where yellow text is unreadable); input errors red.
 - Wording is technical, without colloquialisms; an empty state reads "Brak …" ("Brak transakcji w tym okresie"), a missing record "Nie znaleziono …". One-line messages, placeholders and captions end without a period; text of two or more sentences keeps them.
 - Name placeholders give an example ("np. Zakupy, Transport"), descriptions "Krótki opis...", amounts "0,00", searches "Szukaj ...".
 
 **Colours**
 
-- `mm-gain` / `mm-loss` and the yellow warning shades are deliberate and differ from Nuxt UI `success` / `error`; don't unify them.
+- `mm-gain` / `mm-loss` and the yellow warning shades are deliberate and differ from Nuxt UI `success` / `error`; don't unify them. Text colours keep 4.5:1 against cards and pages (WCAG AA), edges of fields and focus outlines 3:1.
 - Surfaces: page `bg-default`, cards `bg-muted`, inner boxes `bg-mm-inset`.
 
 **Loading**
 
-- Views must not jump when data arrives: skeletons match the final layout. Text lines use `UiSkeletonText` with the real text classes (`<UiSkeletonText class="text-2xl font-bold" width="w-36" />`); stacked block skeletons with margins collapse, so don't use them for text.
+- Views must not jump when data arrives: skeletons match the final layout. Text lines use `UiSkeletonText` with the real text classes (`<UiSkeletonText class="text-2xl font-bold" width="w-36" />`); stacked block skeletons with margins collapse, so don't use them for text. Blocks are `UiSkeleton`, not `USkeleton`, which announces itself to screen readers as an alert.
 - Tables are `UiTable` (UTable that loads in its own shape): `:skeleton="loading"` draws placeholder rows of the same columns, `skeleton-cells` gives a column another width, its own skeleton (`entrySkeleton` for an icon + two lines) or nothing; the cell slots step aside by themselves. UTable's own `loading` stays the bar.
 
 **Shared building blocks** (`app/components/ui/`)
 
-- `Table` (see Loading), `Panel` (titled card, optional "+" with `addItems` menu), `CardActions` (a card's corner buttons), `IconButton` (icon button whose `label` is its tooltip and accessible name), `ActionButton` (a row's small one, `action="edit|delete"`), `AddButton`, `RowMenu` ("⋯" menu), `InfoPopover` (optional `tooltip`), `Warning` (a yellow alert), `Tiles` (picker tiles), `ChipPicker` (account / asset / category chips; `PickerField` wraps it as a form field with a "+" and a first-item tile), `ListRow`, `EmptyState`, `ModalButtons`, `ConfirmModal`, `Input*`, `SkeletonText`, `CardSkeleton`, `GroupHeaderSkeleton`.
+- `Table` (see Loading), `Panel` (titled card, optional "+" with `addItems` menu), `CardActions` (a card's corner buttons), `IconButton` (icon button whose `label` is its tooltip and accessible name), `ActionButton` (a row's small one, `action="edit|delete"`; `subject` names the record for screen readers), `AddButton`, `RowMenu` ("⋯" menu), `InfoPopover` (optional `tooltip`), `Warning` (a yellow alert), `Tiles` (picker tiles), `ChipPicker` (account / asset / category chips; `PickerField` wraps it as a form field with a "+" and a first-item tile), `ListRow`, `EmptyState` (`as="h1"` for a page's "Nie znaleziono"), `ModalButtons`, `ConfirmModal`, `Input*`, `SkeletonText`, `CardSkeleton`, `GroupHeaderSkeleton`.
 - Table columns: `app/utils/table-columns.ts` (`trendCell`, sortable headers, action column).
 - Modals open through `useModals()` (a fresh component per opening, so no reset watchers); forms live in `app/components/modal-form/` and submit through `useModalForm(state, { save, success, error, close })` (loading, toasts with `errorMessage`, change tracking). Dates in forms: `UiDateField` (the day as text; `quick` for Dziś / Wczoraj).
 - Page data: `usePageData(key, load, errorText)` (SSR, lazy, one error toast; the key may follow a query; a return visit shows the last data while the fresh one comes). It returns `loading` (nothing to show yet) next to `pending`. Stores fetch with their own `useRequestFetch()`. Failed calls are logged once in `app/plugins/fetch.client.ts`.
 - Helpers before writing a loop: `sumBy`, `percentOf`, `savingsRate`, `categoryShares`, `netInvested` (`shared/utils/money.ts`), `groupBy`, `toggleItem` (`shared/utils/lists.ts`), `monthKey`, `toIsoDay` (`shared/utils/dates.ts`), `periodReturn` (`app/utils/portfolios.ts`), `formatWholePercent`.
-- Icon-only buttons get a tooltip (`UiIconButton`). With a menu, nest `UDropdownMenu > UTooltip > UButton` (the tooltip forwards the trigger's props, the menu does not) and pass `onCloseAutoFocus: (e) => e.preventDefault()` in `content`, so the tooltip doesn't pop up again on close.
+- Icon-only buttons get a tooltip (`UiIconButton`). With a menu, nest `UDropdownMenu > UTooltip > UButton` (the tooltip forwards the trigger's props, the menu does not) and give the tooltip `ignore-non-keyboard-focus`: focus goes back to the button on close, and the tooltip shows only for keyboard focus.
+
+**Accessibility**
+
+- Every page sets `useHead({ title })` ("Transakcje | MyMoney") and has one `h1` (`sr-only` where the page shows none).
+- What only colour or an icon says gets a `sr-only` text (a transaction's type, "poza tolerancją"); a toggle states itself with `aria-pressed` / `aria-expanded`.
 
 **Gotchas**
 

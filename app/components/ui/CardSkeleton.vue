@@ -3,7 +3,7 @@
     class="flex flex-col gap-3 rounded-xl border border-default bg-muted p-4"
   >
     <div class="flex items-start gap-3">
-      <USkeleton class="size-9 rounded-lg shrink-0" />
+      <UiSkeleton class="size-9 rounded-lg shrink-0" />
       <div class="flex-1">
         <UiSkeletonText class="text-sm font-medium" width="w-32" />
         <UiSkeletonText class="text-caption" width="w-20" />

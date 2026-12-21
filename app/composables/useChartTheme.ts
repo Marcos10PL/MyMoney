@@ -7,7 +7,7 @@ const PALETTES = {
     marker: '#0f0d1a',
     grid: '#1d1d2b',
     cross: '#3a3456',
-    label: '#5f5f78',
+    label: '#7a7a96',
     gain: '#00dc82',
     loss: '#fb7185',
   },
@@ -17,9 +17,9 @@ const PALETTES = {
     marker: '#ffffff',
     grid: '#e2e6ee',
     cross: '#c4b5fd',
-    label: '#98a2b6',
-    gain: '#00a155',
-    loss: '#e11d48',
+    label: '#6b6e93',
+    gain: '#007f45',
+    loss: '#cf163f',
   },
 }
 
@@ -33,10 +33,21 @@ export const useChartTheme = () => {
   const money = (v: number) =>
     hideAmounts.value ? '•••••' : formatCurrency(v, { includeZero: true })
 
-  const baseOptions = (type: 'area' | 'line', animate: boolean) =>
+  // what a screen reader hears
+  const describe = (title: string, values: number[]) =>
+    values.length
+      ? `${title}: od ${money(values[0]!)} do ${money(values.at(-1)!)}`
+      : `${title}: brak danych`
+
+  const baseOptions = (
+    type: 'area' | 'line',
+    animate: boolean,
+    description?: string
+  ) =>
     ({
       chart: {
         type,
+        accessibility: { description },
         background: 'transparent',
         toolbar: { show: false },
         zoom: { enabled: false },
@@ -55,8 +66,12 @@ export const useChartTheme = () => {
     }) satisfies ApexOptions
 
   // a value over time: the violet line fading down to the axis
-  const areaOptions = (axisLabel: (ts: number) => string, animate = true) => {
-    const base = baseOptions('area', animate)
+  const areaOptions = (
+    axisLabel: (ts: number) => string,
+    animate = true,
+    description?: string
+  ) => {
+    const base = baseOptions('area', animate, description)
     return {
       ...base,
       chart: { ...base.chart, parentHeightOffset: 0 },
@@ -97,10 +112,18 @@ export const useChartTheme = () => {
           formatter: (value: string) => axisLabel(Number(value)),
         },
       },
-      yaxis: { show: false },
+      yaxis: { show: false, labels: { formatter: money } },
       legend: { show: false },
     } satisfies ApexOptions
   }
 
-  return { isDark, palette, money, hideAmounts, baseOptions, areaOptions }
+  return {
+    isDark,
+    palette,
+    money,
+    hideAmounts,
+    describe,
+    baseOptions,
+    areaOptions,
+  }
 }

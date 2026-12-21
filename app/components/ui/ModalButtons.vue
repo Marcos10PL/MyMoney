@@ -37,7 +37,6 @@ const emit = defineEmits<{
         type="submit"
         :form="form"
         @click="emit('confirm')"
-        @keydown.enter="emit('confirm')"
       >
         <slot name="label">{{ label }}</slot>
       </UButton>

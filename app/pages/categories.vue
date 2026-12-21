@@ -1,4 +1,5 @@
 <script setup lang="ts">
+useHead({ title: 'Kategorie' })
 const store = useCategoriesStore()
 const { openCategory, openCategoryDelete } = useModals()
 
@@ -82,7 +83,7 @@ const categoryLink = (category: Category) =>
             v-if="!showSkeleton"
             class="text-caption text-dimmed tabular-nums"
           >
-            {{ panel.total }}
+            {{ panel.total }}<span class="sr-only"> kategorii</span>
           </span>
           <UiActionButton
             :icon="
@@ -91,6 +92,8 @@ const categoryLink = (category: Category) =>
                 : 'i-lucide-chevron-up'
             "
             :label="collapsed.includes(panel.type) ? 'Rozwiń' : 'Zwiń'"
+            :subject="panel.title"
+            :expanded="!collapsed.includes(panel.type)"
             class="-my-1 -me-1.5"
             @click="toggle(panel.type)"
           />
@@ -102,6 +105,7 @@ const categoryLink = (category: Category) =>
             v-model="search[panel.type]"
             :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
             placeholder="Szukaj..."
+            :aria-label="`Szukaj: ${panel.title.toLowerCase()}`"
             icon="i-lucide-search"
             class="mb-3 w-full @xl/main:max-w-xs"
           />
@@ -110,7 +114,7 @@ const categoryLink = (category: Category) =>
             v-if="showSkeleton"
             class="grid grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-2"
           >
-            <USkeleton v-for="n in 8" :key="n" class="h-11 rounded-lg" />
+            <UiSkeleton v-for="n in 8" :key="n" class="h-11 rounded-lg" />
           </div>
           <div
             v-else-if="panel.categories.length"

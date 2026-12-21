@@ -20,6 +20,7 @@ const {
   maska?: string
   autofocus?: boolean
   maxLength?: number
+  autocomplete?: string
 }>()
 
 const showPass = ref(false)
@@ -40,6 +41,7 @@ const model = defineModel<string | number>()
       :disabled
       :autofocus
       :maxlength="maxLength"
+      :autocomplete
     >
       <template v-if="type === 'password'" #trailing>
         <UButton

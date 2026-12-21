@@ -261,6 +261,7 @@ const applyDraft = () => {
         class="flex-1 sm:flex-none sm:min-w-48 justify-center font-semibold py-2 max-sm:py-3"
         :class="FRAME_GAP"
         :label="label"
+        :aria-label="`Okres: ${label}`"
       />
 
       <template #content>

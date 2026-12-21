@@ -18,9 +18,10 @@ const sparkColor = computed(() =>
 </script>
 
 <template>
-  <NuxtLink
-    :to="`${LINKS.ASSETS}/${asset.id}`"
-    class="flex flex-col gap-3 rounded-xl border border-default bg-muted p-4 transition-colors hover:border-primary/50 outline-none focus-visible:ring-2 focus-visible:ring-primary"
+  <div
+    role="group"
+    :aria-label="asset.name"
+    class="relative flex flex-col gap-3 rounded-xl border border-default bg-muted p-4 transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
   >
     <div class="flex items-start gap-3">
       <span
@@ -30,14 +31,18 @@ const sparkColor = computed(() =>
         <UIcon :name="meta.icon" class="size-4" />
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-sm font-medium text-highlighted truncate">
+        <NuxtLink
+          :to="`${LINKS.ASSETS}/${asset.id}`"
+          data-open
+          class="block text-sm font-medium text-highlighted truncate outline-none after:absolute after:inset-0 after:rounded-xl"
+        >
           {{ asset.name }}
-        </p>
+        </NuxtLink>
         <p class="text-caption text-muted truncate">
           {{ asset.description || meta.label }}
         </p>
       </div>
-      <UiCardActions @click.prevent>
+      <UiCardActions class="relative">
         <UiActionButton
           icon="i-lucide-arrow-left-right"
           label="Kup / sprzedaj"
@@ -83,5 +88,5 @@ const sparkColor = computed(() =>
         />
       </div>
     </div>
-  </NuxtLink>
+  </div>
 </template>

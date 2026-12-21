@@ -7,7 +7,7 @@ const { sections = [], loading = false } = defineProps<{
 
 <template>
   <div v-if="loading" class="space-y-2">
-    <USkeleton class="h-2 rounded-full" />
+    <UiSkeleton class="h-2 rounded-full" />
     <div class="flex gap-3">
       <UiSkeletonText
         v-for="i in 3"
@@ -38,8 +38,12 @@ const { sections = [], loading = false } = defineProps<{
           :style="{ background: sectionColor(i) }"
         />
         <span class="truncate">{{ sectionName(s) }}</span>
-        <span class="tabular-nums" :class="s.isDrifting && 'text-warning'">
+        <span
+          class="tabular-nums"
+          :class="s.isDrifting && 'text-mm-warning-text'"
+        >
           {{ formatPercent(s.actualPercent, 0) }}%
+          <span v-if="s.isDrifting" class="sr-only">, poza tolerancją</span>
         </span>
       </li>
     </ul>

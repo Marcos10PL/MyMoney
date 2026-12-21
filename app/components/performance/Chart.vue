@@ -111,10 +111,17 @@ const axisLabel = (ts: number) =>
     }),
   })
 
-const { palette, money, areaOptions } = useChartTheme()
+const { palette, money, describe, areaOptions } = useChartTheme()
 
 const options = computed<ApexOptions>(() => {
-  const area = areaOptions(axisLabel, false)
+  const area = areaOptions(
+    axisLabel,
+    false,
+    describe(
+      'Wartość',
+      points.value.map((p) => p.value)
+    )
+  )
   return {
     ...area,
     // the second series: what went in, as a dashed step line
@@ -197,7 +204,7 @@ const options = computed<ApexOptions>(() => {
 
     <div class="h-64 -mx-1">
       <ClientOnly>
-        <USkeleton v-if="loading" class="h-full w-full rounded-xl" />
+        <UiSkeleton v-if="loading" class="h-full w-full rounded-xl" />
         <apexchart
           v-else-if="points.length > 1"
           type="area"
@@ -216,7 +223,7 @@ const options = computed<ApexOptions>(() => {
           }}
         </div>
         <template #fallback>
-          <USkeleton class="h-full w-full rounded-xl" />
+          <UiSkeleton class="h-full w-full rounded-xl" />
         </template>
       </ClientOnly>
     </div>

@@ -21,6 +21,7 @@ const openAddTransaction = fromMenu(() => addTransaction())
 const items = computed<NavigationMenuItem[]>(() =>
   NAV_ITEMS.map((item) => ({
     ...item,
+    'aria-label': item.label,
     active:
       item.to === LINKS.DASHBOARD ? undefined : route.path.startsWith(item.to),
   }))
@@ -33,7 +34,7 @@ const items = computed<NavigationMenuItem[]>(() =>
     variant="sidebar"
     collapsible="icon"
     rail
-    :menu="{ side: 'right' }"
+    :menu="{ side: 'right', title: 'Menu' }"
   >
     <template #header="{ state, close }">
       <NuxtLink
@@ -67,7 +68,8 @@ const items = computed<NavigationMenuItem[]>(() =>
             :square="state === 'collapsed'"
             block
             size="lg"
-            aria-label="Dodaj transakcję (N)"
+            aria-label="Dodaj transakcję"
+            aria-keyshortcuts="N"
             @click="openAddTransaction"
           >
             <template v-if="state === 'expanded'" #trailing>
@@ -88,6 +90,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           <button
             type="button"
             aria-label="Szukaj"
+            aria-keyshortcuts="Control+K"
             class="w-full h-9 max-lg:h-11 max-lg:text-base flex items-center gap-3 rounded-lg bg-primary/8 hover:bg-primary/15 px-2 text-sm text-muted hover:text-mm-violet-light transition-colors cursor-pointer overflow-hidden"
             @click="openSearch"
           >

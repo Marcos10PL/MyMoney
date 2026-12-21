@@ -43,7 +43,12 @@ const { loading, onSubmit } = useModalForm<boolean>(mode, {
           Aktywo zostanie usunięte również z portfeli, razem z historią wycen.
           Tej operacji nie można cofnąć.
         </p>
-        <URadioGroup v-model="mode" :items="MODES" variant="card" />
+        <URadioGroup
+          v-model="mode"
+          :items="MODES"
+          variant="card"
+          aria-label="Co zrobić z transakcjami"
+        />
         <UiWarning v-if="withTrades"
           >Transakcje kupna i sprzedaży zostaną bezpowrotnie usunięte</UiWarning
         >

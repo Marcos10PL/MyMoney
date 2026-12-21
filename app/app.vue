@@ -6,7 +6,7 @@ const description = 'Aplikacja do zarządzania finansami osobistymi.'
 
 useHead({
   htmlAttrs: { lang: 'pl' },
-  titleTemplate: (title) => (title ? `${title} - ${appName}` : appName),
+  titleTemplate: (title) => (title ? `${title} | ${appName}` : appName),
   description,
   ogTitle: appName,
   ogDescription: description,
@@ -17,7 +17,7 @@ useHead({
   <UApp :locale="pl">
     <NuxtLayout>
       <NuxtLoadingIndicator />
-      <NuxtAnnouncer />
+      <NuxtRouteAnnouncer />
       <NuxtPage />
     </NuxtLayout>
   </UApp>

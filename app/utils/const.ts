@@ -95,10 +95,10 @@ export const TRANSACTION_TYPE_VISUALS: Record<
   },
   loan_given: {
     icon: 'i-lucide-hand-coins',
-    box: 'bg-warning/10 text-warning',
+    box: 'bg-warning/10 text-mm-warning-text',
     sign: '-',
-    amount: 'text-warning',
-    text: 'text-warning',
+    amount: 'text-mm-warning-text',
+    text: 'text-mm-warning-text',
   },
   adjustment: {
     icon: 'i-lucide-scale',

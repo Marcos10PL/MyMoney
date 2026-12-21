@@ -19,6 +19,7 @@ const { pending } = usePageData(
   'Nie udało się pobrać aktywa'
 )
 const asset = computed(() => store.assets.find((a) => a.id === id))
+useHead({ title: () => asset.value?.name ?? 'Aktywo' })
 const loading = computed(
   () => !store.loaded && (store.loading || pending.value)
 )
@@ -203,7 +204,7 @@ const deleteAsset = async () => {
       </div>
     </SubHeader>
 
-    <UiEmptyState v-if="!loading && !asset">
+    <UiEmptyState v-if="!loading && !asset" as="h1">
       Nie znaleziono aktywa
     </UiEmptyState>
 

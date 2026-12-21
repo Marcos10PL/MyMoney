@@ -8,7 +8,7 @@ const { width = 'w-24', inset = false } = defineProps<{
 
 <template>
   <div class="flex items-center" aria-hidden="true">
-    <USkeleton
+    <UiSkeleton
       class="h-[0.7em]"
       :class="[width, inset && 'bg-accented']"
     />&#8203;

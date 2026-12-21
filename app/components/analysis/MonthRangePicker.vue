@@ -141,6 +141,7 @@ const apply = () => {
         class="flex-1 sm:flex-none sm:min-w-56 justify-center font-semibold py-2 max-sm:py-3"
         :class="FRAME_GAP"
         :label="label"
+        :aria-label="`Okres: ${label}`"
       />
 
       <template #content>
@@ -191,6 +192,7 @@ const apply = () => {
                       : 'text-toned hover:bg-elevated hover:text-highlighted'
                 "
                 :disabled="disabled(keyOfMonth(m))"
+                :aria-pressed="isInside(keyOfMonth(m)) || isEdge(keyOfMonth(m))"
                 @click="pick(keyOfMonth(m))"
               >
                 {{ monthName(m) }}

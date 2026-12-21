@@ -16,7 +16,7 @@ const ending = computed(() => {
     return { text: `zakończone ${formatDate(account.endDate)}`, class: '' }
   return {
     text: `kończy się za ${days} ${plural(days, ['dzień', 'dni', 'dni'])}`,
-    class: 'text-warning',
+    class: 'text-mm-warning-text',
   }
 })
 </script>

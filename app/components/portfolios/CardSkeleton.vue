@@ -10,7 +10,7 @@
       <UiSkeletonText class="text-2xl font-bold" width="w-36" />
       <UiSkeletonText class="text-base" width="w-24" />
     </div>
-    <USkeleton class="w-full flex-1 min-h-12 rounded-lg" />
+    <UiSkeleton class="w-full flex-1 min-h-12 rounded-lg" />
     <PortfoliosStructureBar loading />
   </div>
 </template>

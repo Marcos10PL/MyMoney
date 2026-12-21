@@ -33,6 +33,7 @@ const today = computed(() => {
 
 <template>
   <div class="space-y-4">
+    <h1 class="sr-only">Przegląd</h1>
     <p class="text-sm text-muted h-5 tabular-nums">{{ today }}</p>
 
     <DashboardNetWorthHero :stats="stats" :loading="statsLoading" />

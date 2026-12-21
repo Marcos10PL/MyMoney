@@ -2,7 +2,7 @@ import { h } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import type { Column } from '@tanstack/vue-table'
 import type { VNode } from 'vue'
-import { UButton, USkeleton, UiAmount, UiSkeletonText } from '#components'
+import { UButton, UiSkeleton, UiAmount, UiSkeletonText } from '#components'
 
 export const createColumns = <T extends Record<string, unknown>>(
   fields: string[],
@@ -57,6 +57,8 @@ export const createColumns = <T extends Record<string, unknown>>(
       }
     })
 
+export const actionsHeader = () => h('span', { class: 'sr-only' }, 'Akcje')
+
 // a width, a skeleton of its own, or null (an empty cell)
 export type SkeletonCells = Record<string, string | (() => VNode) | null>
 
@@ -67,7 +69,7 @@ export const entrySkeleton = (
   gap = 'gap-3'
 ) =>
   h('div', { class: ['flex items-center', gap] }, [
-    h(USkeleton, { class: [icon, 'shrink-0'] }),
+    h(UiSkeleton, { class: [icon, 'shrink-0'] }),
     h('div', { class: 'flex-1' }, [
       h(UiSkeletonText, { class: 'font-medium', width: name }),
       h(UiSkeletonText, { class: 'text-caption', width: caption }),

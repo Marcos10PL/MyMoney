@@ -25,7 +25,7 @@ const shape = (first: boolean) =>
           :is="item.to && i < items.length - 1 ? NuxtLink : 'span'"
           :to="item.to"
           :aria-current="i === items.length - 1 ? 'page' : undefined"
-          class="h-9 flex items-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors"
+          class="h-9 flex items-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:bg-accented focus-visible:text-highlighted focus-visible:underline"
           :class="[
             i === 0 ? 'rounded-l-md pl-3 pr-5' : 'pl-5 pr-5',
             i === items.length - 1

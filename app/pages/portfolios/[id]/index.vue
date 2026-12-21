@@ -26,6 +26,7 @@ const refresh = () => Promise.all([refreshList(), refreshPerformance()])
 
 const portfolios = computed(() => data.value ?? [])
 const portfolio = computed(() => portfolios.value.find((p) => p.id === id))
+useHead({ title: () => portfolio.value?.name ?? 'Portfel' })
 
 const snapshots = computed(() => performance.value?.snapshots ?? [])
 const txs = computed(() => performance.value?.transactions ?? [])
@@ -178,16 +179,16 @@ const removeItem = (i: PortfolioItem) =>
       </div>
     </SubHeader>
 
-    <UiEmptyState v-if="!loading && !portfolio">
+    <UiEmptyState v-if="!loading && !portfolio" as="h1">
       Nie znaleziono portfela
     </UiEmptyState>
 
     <div v-else class="space-y-6">
       <UCard :ui="{ body: 'p-5 sm:p-5 space-y-4' }">
         <div class="space-y-3">
-          <h1 class="mm-label h-4 flex items-center gap-1 min-w-0">
+          <div class="mm-label h-4 flex items-center gap-1 min-w-0">
             <UiSkeletonText v-if="loading" width="w-40" />
-            <span v-else class="truncate">{{ portfolio?.name }}</span>
+            <h1 v-else class="truncate">{{ portfolio?.name }}</h1>
             <UiInfoPopover
               v-if="portfolio?.description"
               :description="portfolio.description"
@@ -196,7 +197,7 @@ const removeItem = (i: PortfolioItem) =>
               size="xs"
               align="start"
             />
-          </h1>
+          </div>
           <div
             class="grid grid-cols-1 @md/main:grid-cols-2 @3xl/main:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))] gap-x-6 gap-y-4 items-baseline-last"
           >

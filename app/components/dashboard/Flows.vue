@@ -37,7 +37,7 @@ const bars = computed(() => [
       v-if="loading"
       class="grid grid-cols-2 gap-4 flex-1 min-h-28 items-end"
     >
-      <USkeleton v-for="i in 2" :key="i" class="h-full rounded-md" />
+      <UiSkeleton v-for="i in 2" :key="i" class="h-full rounded-md" />
     </div>
     <UiAddTile
       v-else-if="empty"

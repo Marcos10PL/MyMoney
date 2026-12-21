@@ -27,8 +27,10 @@
   --ui-border: #dfe1fa;
   --ui-border-muted: #e8e9fb;
   --ui-border-accented: #c7cbf4;
+  /* a form field's edge: 3:1 against the card */
+  --mm-field-border: #8c8fb6;
 
-  --ui-text-dimmed: #9a9dc0;
+  --ui-text-dimmed: #6b6e93;
   --ui-text-muted: #5f6488;
   --ui-text-toned: #3e4a5e;
   --ui-text: #1f2937;
@@ -44,11 +46,13 @@
   --mm-violet: #8b5cf6;
   --mm-violet-light: #7c3aed;
   --mm-cyan: #0891b2;
-  --mm-gain: #00a155;
-  --mm-loss: #e11d48;
-  --mm-net-pos: #3f8a68;
-  --mm-net-neg: #c2506a;
-  --mm-bar-income: #00c875;
+  --mm-gain: #007f45;
+  --mm-loss: #cf163f;
+  --mm-net-pos: #337a5a;
+  --mm-net-neg: #b54560;
+  /* warning text: the yellow fills stay, words need 4.5:1 */
+  --mm-warning-text: #bb4d00;
+  --mm-bar-income: #00a155;
   --mm-bar-expense: #e06a7a;
 }
 
@@ -66,8 +70,9 @@
   --ui-border: #222233;
   --ui-border-muted: #1c1c2b;
   --ui-border-accented: #2e2e44;
+  --mm-field-border: #5f5f80;
 
-  --ui-text-dimmed: #5f5f78;
+  --ui-text-dimmed: #7a7a96;
   --ui-text-muted: #8b8ba3;
   --ui-text-toned: #b4b4c8;
   --ui-text: #e4e4ef;
@@ -86,6 +91,7 @@
   --mm-loss: #fb7185;
   --mm-net-pos: #76c29c;
   --mm-net-neg: #e38c9d;
+  --mm-warning-text: var(--ui-warning);
 }
 
 @theme {
@@ -114,6 +120,8 @@
   --color-mm-loss: var(--mm-loss);
   --color-mm-net-pos: var(--mm-net-pos);
   --color-mm-net-neg: var(--mm-net-neg);
+  --color-mm-warning-text: var(--mm-warning-text);
+  --color-mm-field-border: var(--mm-field-border);
   --color-mm-bar-income: var(--mm-bar-income);
   --color-mm-bar-expense: var(--mm-bar-expense);
 }

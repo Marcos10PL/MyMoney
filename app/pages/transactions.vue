@@ -2,6 +2,8 @@
 import type { TableColumn } from '@nuxt/ui'
 import { UiActionButton } from '#components'
 
+useHead({ title: 'Transakcje' })
+
 const uiStore = useUiStore()
 const { addTransaction, editTransaction, confirmDelete } = useModals()
 
@@ -98,10 +100,12 @@ const deleteTransaction = (transaction: Transaction) =>
 
 const actionColumn: TableColumn<Transaction> = {
   id: ACTIONS_ID_COLUMN,
+  header: actionsHeader,
   meta: { class: { th: 'w-16' } },
   cell: ({ row }) =>
     h(UiActionButton, {
       action: 'delete',
+      subject: row.original.name,
       onClick: () => deleteTransaction(row.original),
     }),
 }
@@ -271,6 +275,7 @@ const VIEW_TABS = [
               v-model="search"
               :maxlength="VALIDATION.SEARCH_MAX_LENGTH"
               placeholder="Szukaj po nazwie..."
+              aria-label="Szukaj transakcji"
               icon="i-lucide-search"
               size="lg"
               class="basis-full @xl/main:basis-auto @xl/main:flex-1 @xl/main:max-w-sm min-w-0"
@@ -345,6 +350,9 @@ const VIEW_TABS = [
                   :name="TRANSACTION_TYPE_VISUALS[row.original.type].icon"
                   class="size-4"
                 />
+                <span class="sr-only">{{
+                  TRANSACTION_TYPES_LABELS[row.original.type]
+                }}</span>
               </span>
               <div class="min-w-0">
                 <div class="flex items-center gap-1 min-w-0">

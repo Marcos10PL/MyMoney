@@ -43,10 +43,15 @@ watch(
 
 <template>
   <div class="flex flex-1 h-dvh overflow-hidden bg-default">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-elevated focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-primary"
+      >Przejdź do treści</a
+    >
     <AppSidebar v-model:open="open" />
 
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-      <div
+      <header
         class="lg:hidden h-14 shrink-0 flex items-center gap-3 px-4 border-b border-default"
       >
         <NuxtLink :to="LINKS.DASHBOARD" aria-label="MyMoney – przegląd">
@@ -65,12 +70,17 @@ watch(
             class="max-sm:p-2"
             color="neutral"
             variant="ghost"
+            :aria-expanded="open"
             @click="open = !open"
           />
         </div>
-      </div>
+      </header>
 
-      <main class="flex-1 overflow-y-auto layout-main">
+      <main
+        id="main"
+        tabindex="-1"
+        class="flex-1 overflow-y-auto layout-main outline-none"
+      >
         <div class="@container/main px-4 py-5 md:px-8 md:py-7">
           <slot />
         </div>

@@ -34,6 +34,7 @@ const emit = defineEmits<{ pick: [range: Period] }>()
             ? 'bg-primary/15 text-mm-violet-light font-medium'
             : 'text-toned hover:bg-elevated hover:text-highlighted'
         "
+        :aria-pressed="active === preset.key"
         @click="emit('pick', preset.range())"
       >
         {{ preset.label }}
