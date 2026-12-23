@@ -5,7 +5,7 @@ const { openCategory, openCategoryDelete } = useModals()
 
 const { pending } = usePageData(
   'categories-page',
-  () => store.fetchCategories(),
+  () => store.fetchCategories({ force: true }),
   'Nie udało się pobrać kategorii'
 )
 

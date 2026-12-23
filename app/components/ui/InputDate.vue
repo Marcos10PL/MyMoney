@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { type CalendarDate, parseDate, today } from '@internationalized/date'
-import { useFormField } from '@nuxt/ui/composables/useFormField'
 
 const { withMax = true, clearable = false } = defineProps<{
   withMax?: boolean
@@ -19,18 +18,15 @@ const rest = computed(() => {
   return other
 })
 
-const field = useFieldAria()
+const { aria: field, hasError, changed } = useCustomField()
+watch(model, (day) => day && changed())
 const id = useId()
-
-const { emitFormChange } = useFormField()
-watch(model, () => emitFormChange())
 
 const label = computed(() =>
   model.value ? formatDate(model.value.toString()) : 'Wybierz datę...'
 )
 const canClear = computed(() => clearable && !!model.value)
 const open = ref(false)
-const hasError = computed(() => !!field.value.attrs['aria-invalid'])
 </script>
 
 <template>
@@ -78,7 +74,7 @@ const hasError = computed(() => !!field.value.attrs['aria-invalid'])
       size="sm"
       class="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100"
       :disabled="!!rest.disabled"
-      @click="model = undefined"
+      @click="((model = undefined), changed())"
     />
   </div>
 </template>

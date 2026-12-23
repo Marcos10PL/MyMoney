@@ -67,9 +67,10 @@ const { loading, onSubmit, formId } = useModalForm<ReconcileBody>(state, {
       method: 'POST',
       body,
     })
-    await store.fetchAccounts({ force: true })
+    await Promise.all([store.fetchAccounts({ force: true }), refreshNuxtData()])
   },
   success: () => {
+    if (!row && !account.opening) return 'Saldo zostało zapisane'
     if (difference.value === 0) return 'Saldo jest zgodne z rzeczywistym stanem'
     return row ? 'Korekta została zaktualizowana' : 'Saldo zostało wyrównane'
   },

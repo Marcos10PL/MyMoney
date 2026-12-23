@@ -18,6 +18,13 @@ describe('transactionSchema', () => {
     )
   })
 
+  it('shows every missing field at once', () => {
+    const { name: _, amount: __, ...rest } = base
+    expect(issuesOf({ ...rest, type: 'expense' })).toEqual(
+      expect.arrayContaining(['name', 'amount', 'categoryId'])
+    )
+  })
+
   it('refuses a transfer to the same account', () => {
     expect(issuesOf({ ...base, type: 'transfer', toAccountId: ID })).toContain(
       'toAccountId'

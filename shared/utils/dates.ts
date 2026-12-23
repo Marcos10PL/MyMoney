@@ -1,4 +1,6 @@
 export const APP_TIMEZONE = 'Europe/Warsaw'
+export const HOUR_MS = 3_600_000
+export const DAY_MS = 24 * HOUR_MS
 
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: APP_TIMEZONE,
@@ -13,7 +15,7 @@ export const todayIso = () => toIsoDay()
 
 // days are stored at a time of that day in UTC, so its UTC date
 export const daysUntil = (iso: string) =>
-  Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000)
+  Math.ceil((new Date(iso).getTime() - Date.now()) / DAY_MS)
 
 export const monthCount = (from: string, to: string) =>
   (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +

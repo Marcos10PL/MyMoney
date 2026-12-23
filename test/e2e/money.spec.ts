@@ -9,14 +9,19 @@ const modal = (page: Page) => page.getByRole('dialog')
 const accountCard = (page: Page) =>
   page.getByRole('group', { name: ACCOUNT, exact: true })
 
-test('adds an account with an opening balance', async ({ page }) => {
+test('adds an account and its opening balance', async ({ page }) => {
   await page.goto('/accounts')
   await page.getByRole('button', { name: 'Dodaj konto' }).first().click()
 
   const form = modal(page)
   await form.getByLabel('Nazwa').fill(ACCOUNT)
-  await form.getByLabel('Saldo początkowe').fill('1000')
   await form.getByRole('button', { name: 'Dodaj', exact: true }).click()
+
+  await expect(form.getByLabel('Saldo rzeczywiste')).toBeVisible()
+  await page.waitForTimeout(800)
+  await expect(form.getByText('Pole jest wymagane')).toBeHidden()
+  await form.getByLabel('Saldo rzeczywiste').fill('1000')
+  await form.getByRole('button', { name: 'Wyrównaj', exact: true }).click()
 
   await expect(form).toBeHidden()
   await expect(accountCard(page)).toContainText('1000,00 zł')

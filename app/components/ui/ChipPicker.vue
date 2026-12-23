@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { formFieldInjectionKey } from '@nuxt/ui/composables/useFormField'
-
 type ChipGroup = {
   label?: string
   items: { value: string; label: string; hint?: string }[]
@@ -29,10 +27,7 @@ const model = defineModel<string | string[] | undefined>()
 
 const search = ref('')
 
-const formField = inject(formFieldInjectionKey, undefined)
-const hasError = computed(() => !!formField?.value.error)
-const field = useFieldAria()
-provide(formFieldInjectionKey, undefined)
+const { aria: field, hasError, changed } = useCustomField()
 
 const itemCount = computed(() => sumBy(groups, (g) => g.items.length))
 const searchable = computed(() => itemCount.value > SEARCH_FROM)
@@ -83,6 +78,7 @@ const picked = computed<string[]>({
   set: (values) => {
     if (multiple) model.value = values
     else model.value = values.find((v) => v !== model.value)
+    changed()
   },
 })
 

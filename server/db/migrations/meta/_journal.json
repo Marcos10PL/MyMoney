@@ -113,6 +113,13 @@
       "when": 1797885743509,
       "tag": "0015_transaction_days",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798065549340,
+      "tag": "0016_user_guest_roles",
+      "breakpoints": true
     }
   ]
 }

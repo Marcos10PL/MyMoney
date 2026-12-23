@@ -20,7 +20,7 @@ const {
 }>()
 
 const model = defineModel<T | T[]>()
-const field = useFieldAria()
+const { aria: field, changed } = useCustomField()
 
 const isPicked = (value: T) =>
   multiple
@@ -31,6 +31,7 @@ const pick = (value: T) => {
   model.value = multiple
     ? toggleItem((model.value as T[] | undefined) ?? [], value)
     : value
+  changed()
 }
 </script>
 

@@ -99,8 +99,6 @@ export const useModals = () => {
     openDebtors: (props: PropsOf<'debtors'>) => get('debtors').open(props),
     openCategoryStats: (props: PropsOf<'categoryStats'>) =>
       get('categoryStats').open(props),
-
-    // an opening changes in its account's form, a reconcile by reconciling again
     editTransaction: async (row: Transaction) => {
       if (row.type === TRANSACTION_TYPES.ADJUSTMENT) {
         const accountsStore = useAccountsStore()
@@ -109,9 +107,7 @@ export const useModals = () => {
           (a) => a.id === row.account?.id
         )
         if (!account) return false
-        return row.isOpening
-          ? get('account').open({ row: account })
-          : get('accountReconcile').open({ account, row })
+        return get('accountReconcile').open({ account, row })
       }
       return row.type === TRANSACTION_TYPES.INVESTMENT_BUY ||
         row.type === TRANSACTION_TYPES.INVESTMENT_SELL

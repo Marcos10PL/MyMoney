@@ -24,7 +24,7 @@ export const accounts = pgTable(
 
     userId: uuid('user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
     bankId: uuid('bank_id').references(() => banks.id, {
       onDelete: 'set null',
     }),

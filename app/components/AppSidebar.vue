@@ -125,6 +125,10 @@ const items = computed<NavigationMenuItem[]>(() =>
     </template>
 
     <template #footer="{ state }">
+      <GuestMode
+        :icons-only="state === 'collapsed'"
+        :class="{ 'flex-col': state === 'collapsed' }"
+      />
       <div
         class="flex gap-2"
         :class="

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  crossChecked,
   dayField,
   decimalField,
   idField,
@@ -8,8 +9,8 @@ import {
   textField,
 } from '#shared/schemas/fields'
 
-export const portfolioItemFormSchema = z
-  .object({
+export const portfolioItemFormSchema = crossChecked(
+  {
     kind: z.enum(HOLDING_KINDS),
     holdingId: z.string().min(1),
     share: z.enum(['whole', 'value', 'cost']),
@@ -19,15 +20,16 @@ export const portfolioItemFormSchema = z
     place: z.string().min(1),
     targetPercent: decimalField(0, 100).nullable(),
     maxDeviation: decimalField(0, 100).nullable(),
-  })
-  .superRefine((d, ctx) => {
+  },
+  (d, ctx) => {
     if (d.share !== 'whole' && !d.allocatedAmount)
       ctx.addIssue({
         code: 'custom',
         path: ['allocatedAmount'],
         ...issue('required'),
       })
-  })
+  }
+)
 
 export const investmentBuySchema = z.object({
   assetId: idField,

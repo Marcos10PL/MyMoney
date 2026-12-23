@@ -177,6 +177,7 @@ export const CHART_PALETTE = [
 export const LINKS = {
   DASHBOARD: '/',
   LOGIN: '/login',
+  REGISTER: '/register',
   TRANSACTIONS: '/transactions',
   ANALYSIS: '/analysis',
   ACCOUNTS: '/accounts',

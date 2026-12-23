@@ -21,7 +21,7 @@ const sparkColor = computed(() =>
   <div
     role="group"
     :aria-label="portfolio.name"
-    class="relative flex flex-col gap-4 min-h-72 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
+    class="relative flex flex-col gap-4 rounded-xl border border-default bg-muted p-5 transition-colors hover:border-primary/50 has-[[data-open]:focus-visible]:ring-2 has-[[data-open]:focus-visible]:ring-primary"
   >
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
@@ -76,18 +76,18 @@ const sparkColor = computed(() =>
       v-if="portfolio.sparkline.length > 1"
       :values="portfolio.sparkline"
       :color="sparkColor"
-      class="w-full flex-1 min-h-12"
+      class="w-full h-28"
     />
 
     <div
       v-else-if="!portfolio.sections.length"
-      class="flex-1 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-default p-4 text-center"
+      class="h-28 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-default p-4 text-center"
     >
       <UIcon name="i-lucide-folder-plus" class="size-6 text-dimmed" />
       <p class="text-sm font-medium text-highlighted">Brak pozycji</p>
       <p class="text-caption text-muted">Kliknij, aby zarządzać portfelem</p>
     </div>
-    <div v-else class="flex-1" />
+    <div v-else class="h-28" />
 
     <PortfoliosStructureBar :sections="portfolio.sections" />
   </div>

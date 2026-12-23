@@ -1,16 +1,14 @@
 import type { Api } from './client'
 
+// an opening, as in the app: the new account's first reconcile
 export const createAccount = async (
   api: Api,
   opening?: { balance: number; date: string }
 ) => {
-  const res = await api.post('/api/accounts', {
-    name: 'Konto',
-    type: 'bank',
-    openingBalance: opening?.balance,
-    openingDate: opening?.date,
-  })
-  return res.data.id as string
+  const res = await api.post('/api/accounts', { name: 'Konto', type: 'bank' })
+  const id = res.data.id as string
+  if (opening) await reconcile(api, id, opening.balance, opening.date)
+  return id
 }
 
 export const createCategory = async (

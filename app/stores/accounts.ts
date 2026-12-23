@@ -26,6 +26,7 @@ export const useAccountsStore = defineStore('accounts', () => {
       body,
     })
     accounts.value.unshift(res.data)
+    return res.data
   }
 
   const updateAccount = async (id: string, body: AccountBody) => {

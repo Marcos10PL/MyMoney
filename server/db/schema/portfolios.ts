@@ -21,7 +21,7 @@ export const portfolios = pgTable(
 
     userId: uuid('user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
 
     name: text('name').notNull(),
     description: text('description'),

@@ -17,8 +17,9 @@ const REFERABLE = {
 type Referable = keyof typeof REFERABLE
 
 // every query on a user's table goes through own / one, ids through requireOwned
-export const forUser = (userId: string) => ({
+export const forUser = (userId: string, role: AppUserRole) => ({
   userId,
+  role,
 
   own: (table: OwnedTable, ...more: (SQL | undefined)[]) =>
     and(eq(table.userId, userId), ...more)!,
@@ -56,5 +57,7 @@ export const forUser = (userId: string) => ({
 
 export type UserScope = ReturnType<typeof forUser>
 
-export const userScope = (event: H3Event) =>
-  forUser(getEventContext(event).user.id)
+export const userScope = (event: H3Event) => {
+  const { id, role } = getEventContext(event).user
+  return forUser(id, role)
+}

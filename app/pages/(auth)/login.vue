@@ -78,5 +78,15 @@ async function onSubmit(event: FormSubmitEvent<LoginBody>) {
 
       <UButton type="submit" :loading="loading" block> Zaloguj się </UButton>
     </UForm>
+    <USeparator label="lub" class="my-4" />
+    <GuestButton />
+    <p class="mt-4 text-sm text-center">
+      <NuxtLink
+        :to="LINKS.REGISTER"
+        class="font-medium text-mm-violet-light hover:text-highlighted"
+      >
+        Zarejestruj się
+      </NuxtLink>
+    </p>
   </div>
 </template>

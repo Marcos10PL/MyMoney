@@ -5,8 +5,7 @@ import { transactions } from '~~/server/db/schema'
 // counted live, so edits and MCP never leave a counter stale
 const USAGE_WINDOW_DAYS = 90
 
-const usageSince = () =>
-  new Date(Date.now() - USAGE_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+const usageSince = () => new Date(Date.now() - USAGE_WINDOW_DAYS * DAY_MS)
 
 export type CategoryUsage = Pick<Category, 'usageCount' | 'transactionsCount'>
 

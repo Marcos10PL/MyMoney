@@ -9,7 +9,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
-export const roleEnum = pgEnum('roles', ['admin']) // maybe for future use
+export const roleEnum = pgEnum('roles', ['admin', 'user', 'guest'])
 
 export const users = pgTable(
   'users',

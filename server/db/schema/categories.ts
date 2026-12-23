@@ -18,7 +18,7 @@ export const categories = pgTable(
 
     userId: uuid('user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
 
     name: text('name').notNull(),
     type: categoryTypeEnum('type').notNull(),

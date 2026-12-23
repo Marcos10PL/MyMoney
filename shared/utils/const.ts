@@ -32,6 +32,12 @@ export type LimitResource =
   | 'sectionsPerPortfolio'
   | 'itemsPerPortfolio'
 
+export const USER_ROLES = {
+  ADMIN: 'admin',
+  USER: 'user',
+  GUEST: 'guest',
+} as const satisfies Record<string, AppUserRole>
+
 export const TRANSACTION_TYPES = {
   INCOME: 'income',
   EXPENSE: 'expense',

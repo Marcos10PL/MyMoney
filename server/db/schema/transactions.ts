@@ -37,7 +37,7 @@ export const transactions = pgTable(
 
     userId: uuid('user_id')
       .notNull()
-      .references(() => users.id),
+      .references(() => users.id, { onDelete: 'cascade' }),
     // null: a trade from outside the app, no balance moves
     accountId: uuid('account_id').references(() => accounts.id, {
       onDelete: 'cascade',

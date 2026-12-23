@@ -30,12 +30,12 @@ const { addTransaction } = useModals()
       v-else
       class="flex-1 rounded-xl mm-inset p-3 flex flex-col justify-between gap-3"
     >
-      <div class="flex items-center gap-1.5 min-w-0">
-        <p class="font-semibold text-highlighted leading-6 truncate min-w-0">
+      <div class="flex flex-wrap items-baseline gap-x-1.5">
+        <p class="font-semibold text-highlighted leading-6">
           Z każdej złotówki zostaje
         </p>
         <p
-          class="font-bold tabular-nums whitespace-nowrap shrink-0"
+          class="font-bold leading-6 tabular-nums whitespace-nowrap"
           :class="overspent ? 'text-mm-loss' : 'text-mm-gain'"
         >
           {{ kept }} gr

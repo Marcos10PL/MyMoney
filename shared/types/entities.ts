@@ -23,6 +23,8 @@ export type AppPortfolioSection = InferSelectModel<typeof portfolioSections>
 export type AppPortfolioItem = InferSelectModel<typeof portfolioItems>
 export type AppAssetSnapshot = InferSelectModel<typeof assetSnapshots>
 
+export type AppUserRole = AppUser['role']
+
 export type AppAccountType = AppAccount['type']
 export type AppCategoryType = AppCategory['type']
 export type AppTransactionType = AppTransaction['type']

@@ -1,8 +1,13 @@
-import { formFieldInjectionKey } from '@nuxt/ui/composables/useFormField'
+import {
+  formFieldInjectionKey,
+  useFormField,
+} from '@nuxt/ui/composables/useFormField'
 
-export const useFieldAria = () => {
+export const useCustomField = () => {
   const field = inject(formFieldInjectionKey, undefined)
-  return computed(() => {
+  const { emitFormChange } = useFormField()
+
+  const aria = computed(() => {
     const f = field?.value
     if (!f) return { labelId: undefined, attrs: {} }
     const described = (['error', 'description', 'help'] as const)
@@ -16,4 +21,10 @@ export const useFieldAria = () => {
       },
     }
   })
+
+  return {
+    aria,
+    hasError: computed(() => !!field?.value.error),
+    changed: emitFormChange,
+  }
 }

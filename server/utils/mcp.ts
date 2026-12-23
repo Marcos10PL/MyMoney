@@ -1,4 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { UserSession } from '#auth-utils'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { transactionSchema, transactionShape } from '#shared/schemas'
@@ -41,8 +42,11 @@ const updateTransactionInputShape = {
   ...transactionShape,
 }
 
-export const registerMcpTools = (server: McpServer, userId: string) => {
-  const user = forUser(userId)
+export const registerMcpTools = (
+  server: McpServer,
+  { id, role }: UserSession['user']
+) => {
+  const user = forUser(id, role)
 
   server.registerTool(
     'get_balance',

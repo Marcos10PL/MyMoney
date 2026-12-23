@@ -15,7 +15,7 @@ const valuationNote = computed(() => {
       text: 'Brak wyceny (wartość to tylko wkład, zwrot wynosi 0)',
       warn: true,
     }
-  const days = (Date.now() - new Date(lastValuation).getTime()) / 86_400_000
+  const days = (Date.now() - new Date(lastValuation).getTime()) / DAY_MS
   const text = `Ostatnia wycena: ${formatDate(lastValuation)}`
   return days > STALE_DAYS
     ? { text: `${text}, warto ją odświeżyć`, warn: true }

@@ -9,6 +9,7 @@ import {
   VALIDATION,
 } from '#shared/utils/const'
 import {
+  crossChecked,
   dayField,
   decimalField,
   signedAmountField,
@@ -47,16 +48,13 @@ export const accountSchema = z.object({
     .nullish()
     .or(z.literal(''))
     .transform((v) => v || null),
-  // stored as an opening adjustment; 0 or none removes it
-  openingBalance: signedAmountField.nullish(),
-  openingDate: dayField.nullish(),
 })
 
 // the real balance on a day: the app books the difference
 export const reconcileSchema = z.object({
   balance: signedAmountField,
   date: dayField,
-  // the reconcile this one changes
+  // the adjustment this one changes: a reconcile or the opening
   replaceId: idField.optional(),
 })
 
@@ -88,34 +86,31 @@ const INVESTMENT = [
 const CATEGORIZED = [INCOME, EXPENSE]
 const LOANS = [LOAN_GIVEN, LOAN_RETURNED]
 
-export const transactionSchema = z
-  .object(transactionShape)
-  .superRefine((d, ctx) => {
-    const require = (
-      missing: boolean,
-      path: string,
-      key: ValidationKey = 'required'
-    ) => {
-      if (missing) ctx.addIssue({ code: 'custom', path: [path], ...issue(key) })
-    }
-    // without one an income/expense would drop out of every statistic
-    require(oneOf(CATEGORIZED, d.type) && !d.categoryId, 'categoryId')
-    require(d.type === TRANSFER && !d.toAccountId, 'toAccountId')
-    require(d.type === TRANSFER &&
-      !!d.toAccountId &&
-      d.toAccountId === d.accountId, 'toAccountId', 'transferSameAccount')
-    require(oneOf(LOANS, d.type) && !d.counterparty, 'counterparty')
-    require(d.type === LOAN_RETURNED && !d.transactionId, 'transactionId')
-    require(oneOf(INVESTMENT, d.type) && !d.assetId, 'assetId')
-    require(!oneOf(INVESTMENT, d.type) && !d.accountId, 'accountId')
-  })
-  .transform((d) => ({
-    ...d,
-    accountId: d.accountId ?? null,
-    categoryId: oneOf(CATEGORIZED, d.type) ? (d.categoryId ?? null) : null,
-    toAccountId: d.type === TRANSFER ? (d.toAccountId ?? null) : null,
-    assetId: oneOf(INVESTMENT, d.type) ? (d.assetId ?? null) : null,
-  }))
+export const transactionSchema = crossChecked(transactionShape, (d, ctx) => {
+  const require = (
+    missing: boolean,
+    path: string,
+    key: ValidationKey = 'required'
+  ) => {
+    if (missing) ctx.addIssue({ code: 'custom', path: [path], ...issue(key) })
+  }
+  // without one an income/expense would drop out of every statistic
+  require(oneOf(CATEGORIZED, d.type) && !d.categoryId, 'categoryId')
+  require(d.type === TRANSFER && !d.toAccountId, 'toAccountId')
+  require(d.type === TRANSFER &&
+    !!d.toAccountId &&
+    d.toAccountId === d.accountId, 'toAccountId', 'transferSameAccount')
+  require(oneOf(LOANS, d.type) && !d.counterparty, 'counterparty')
+  require(d.type === LOAN_RETURNED && !d.transactionId, 'transactionId')
+  require(oneOf(INVESTMENT, d.type) && !d.assetId, 'assetId')
+  require(!oneOf(INVESTMENT, d.type) && !d.accountId, 'accountId')
+}).transform((d) => ({
+  ...d,
+  accountId: d.accountId ?? null,
+  categoryId: oneOf(CATEGORIZED, d.type) ? (d.categoryId ?? null) : null,
+  toAccountId: d.type === TRANSFER ? (d.toAccountId ?? null) : null,
+  assetId: oneOf(INVESTMENT, d.type) ? (d.assetId ?? null) : null,
+}))
 
 // no value: it comes from what was paid, then from the valuations
 export const assetSchema = z.object({

@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   event.context.userSession = { user, loggedInAt: new Date().toISOString() }
 
   const server = new McpServer({ name: 'mymoney', version: '1.0.0' })
-  registerMcpTools(server, user.id)
+  registerMcpTools(server, user)
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

@@ -5,6 +5,7 @@ import {
   gt,
   inArray,
   lte,
+  min,
   ne,
   or,
   sql,
@@ -186,47 +187,6 @@ export const listAccounts = async (user: UserScope): Promise<Account[]> => {
   )
 }
 
-const OPENING_NAME = 'Saldo początkowe'
-
-// undefined leaves it; 0 or null drops it; else one row, moved in place
-const saveOpening = async (
-  user: UserScope,
-  accountId: string,
-  body: AccountBody,
-  executor: Executor
-) => {
-  if (body.openingBalance === undefined) return
-  const fields = {
-    amount: String(body.openingBalance),
-    date: new Date(body.openingDate ?? todayIso()),
-  }
-  const keep = await keepReconciles(
-    user,
-    executor,
-    [{ accountId, date: fields.date }],
-    openingOf(user, accountId)
-  )
-  if (!body.openingBalance) {
-    await executor.delete(transactions).where(openingOf(user, accountId))
-    return keep()
-  }
-  const [moved] = await executor
-    .update(transactions)
-    .set(fields)
-    .where(openingOf(user, accountId))
-    .returning({ id: transactions.id })
-  if (!moved)
-    await executor.insert(transactions).values({
-      userId: user.userId,
-      accountId,
-      name: OPENING_NAME,
-      type: TRANSACTION_TYPES.ADJUSTMENT,
-      isOpening: true,
-      ...fields,
-    })
-  await keep()
-}
-
 // the saved account as the list shows it: the opening moves its balance
 const savedAccount = async (
   user: UserScope,
@@ -273,7 +233,6 @@ export const createAccount = async (
       .values({ userId: user.userId, ...accountFields(body) })
       .returning()
     if (!account) throw apiError(500, ERROR_CODES.SAVE_FAILED)
-    await saveOpening(user, account.id, body, tx)
     return savedAccount(user, account, bank, tx)
   })
 }
@@ -291,7 +250,6 @@ export const updateAccount = async (
       .where(user.one(accounts, id))
       .returning()
     if (!account) throw apiError(404, ERROR_CODES.ACCOUNT_NOT_FOUND)
-    await saveOpening(user, id, body, tx)
     return savedAccount(user, account, bank, tx)
   })
 }
@@ -330,38 +288,65 @@ export const accountBalanceOn = async (
 const isUniqueViolation = (error: unknown) =>
   (error as { cause?: { code?: string } })?.cause?.code === '23505'
 
-// books the difference to the real balance (0 when it matches), in
-// place of the reconcile being changed and of the day's other reconciles
 export const reconcileAccount = async (
   user: UserScope,
   id: string,
   body: ReconcileBody
 ) => {
-  const replacedOne = body.replaceId
-    ? reconciles(user, id, eq(transactions.id, body.replaceId))
+  const replaced = body.replaceId
+    ? user.own(
+        transactions,
+        eq(transactions.accountId, id),
+        eq(transactions.type, TRANSACTION_TYPES.ADJUSTMENT),
+        eq(transactions.id, body.replaceId)
+      )
     : undefined
 
   await db
     .transaction(async (tx) => {
       await user.requireOwned({ accounts: [id] }, tx)
-      const days = [new Date(body.date)]
-      if (replacedOne) {
+      const day = new Date(body.date)
+      const days = [day]
+      let isOpening = false
+      if (replaced) {
         const [old] = await tx
-          .select({ date: transactions.date })
+          .select({
+            date: transactions.date,
+            isOpening: transactions.isOpening,
+          })
           .from(transactions)
-          .where(replacedOne)
+          .where(replaced)
         if (!old) throw apiError(404, ERROR_CODES.TRANSACTION_NOT_FOUND)
         days.push(old.date)
+        isOpening = old.isOpening
       }
+      let date = day
+      if (!replaced) {
+        const [account] = await tx
+          .select({
+            first: min(transactions.date),
+            adjusted:
+              sql<number>`count(*) filter (where ${eq(transactions.type, TRANSACTION_TYPES.ADJUSTMENT)})`.mapWith(
+                Number
+              ),
+          })
+          .from(transactions)
+          .where(user.own(transactions, eq(transactions.accountId, id)))
+        isOpening = !account?.adjusted
+        if (isOpening && account?.first && account.first < day)
+          date = account.first
+      }
+
       const keep = await keepReconciles(
         user,
         tx,
         days.map((date) => ({ accountId: id, date }))
       )
 
-      await tx
-        .delete(transactions)
-        .where(or(reconciles(user, id, onDay(body.date)), replacedOne))
+      const gone = isOpening
+        ? replaced
+        : or(reconciles(user, id, onDay(body.date)), replaced)
+      if (gone) await tx.delete(transactions).where(gone)
 
       const difference = roundTo(
         body.balance - (await accountBalance(user, id, body.date, tx))
@@ -370,10 +355,11 @@ export const reconcileAccount = async (
       await tx.insert(transactions).values({
         userId: user.userId,
         accountId: id,
-        name: 'Wyrównanie salda',
+        name: isOpening ? 'Saldo początkowe' : 'Wyrównanie salda',
         type: TRANSACTION_TYPES.ADJUSTMENT,
+        isOpening,
         amount: String(difference),
-        date: new Date(body.date),
+        date,
       })
       await keep()
     })

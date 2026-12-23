@@ -52,12 +52,13 @@ watch(
 
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
       <header
-        class="lg:hidden h-14 shrink-0 flex items-center gap-3 px-4 border-b border-default"
+        class="relative lg:hidden h-14 shrink-0 flex items-center gap-3 px-4 border-b border-default"
       >
         <NuxtLink :to="LINKS.DASHBOARD" aria-label="MyMoney – przegląd">
           <AppLogo :size="26" />
         </NuxtLink>
-        <div class="ms-auto flex gap-1">
+        <GuestMode icons-only class="absolute left-1/2 -translate-x-1/2" />
+        <div class="ms-auto flex items-center gap-1">
           <UiIconButton
             icon="i-lucide-plus"
             label="Dodaj transakcję"

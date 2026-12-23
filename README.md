@@ -4,9 +4,9 @@ A personal finance app for tracking bank accounts, transactions, loans and inves
 
 ## Key Features
 
-- **Accounts and banks**: bank, cash, investment and other accounts, with an optional opening balance and a deposit end date shown as a countdown on the dashboard.
+- **Accounts and banks**: bank, cash, investment and other accounts, with a deposit end date shown as a countdown on the dashboard.
 - **Transactions**: income, expense, transfers between accounts, loans given and returned (with a debtors list), and investment buys and sells. You can filter, search, sort and page through them, with a summary for the current filter.
-- **Balance adjustments**: an account's opening balance is stored as a transaction. Reconciling records the difference between the booked and the real balance on a given day.
+- **Balance adjustments**: reconciling records the difference between the booked and the real balance on a given day. An account's first reconcile is its opening balance, and a new account asks for it right after it is created.
 - **Assets**: bonds, ETFs, funds, stocks, crypto and more. Each asset has a valuation history and its purchase history. A buy or sell can come from outside the app: it counts in net invested and moves no account balance.
 - **Portfolios**: target allocations built from groups (sections) of assets and accounts, with a maximum deviation and a deposit simulator. Return over time is shown per year.
 - **Analysis**: a monthly table and chart of income, expenses, savings rate and change in wealth. Reconcile adjustments are shown separately.
@@ -15,6 +15,7 @@ A personal finance app for tracking bank accounts, transactions, loans and inves
 - **MCP server**: an AI assistant (e.g. Claude) can read balances and transactions and add or update transactions, authorised by a per-user token.
 - **Per-user limits**: caps on how many records a user can create, changed in the database without a deploy.
 - **Preferences**: stored per user: theme, hiding amounts, account grouping, collapsed category lists.
+- **Guest mode**: a visitor can enter as a guest and try the app on its own copy of sample data, removed after 2 hours.
 - **Accessibility**: page titles, one `h1` per page, labelled controls and states for screen readers, keyboard focus, and text colours that meet WCAG AA contrast in both themes.
 
 ## Table of Contents
@@ -242,6 +243,7 @@ PUT and DELETE run `update/delete … where(user.one(table, id)).returning()`; a
 2. `server/plugins/session.ts` rejects the session of a user who has since been deleted.
 3. `app/middleware/auth.global.ts` sends a visitor without a session to `/login`.
 4. `/api/mcp` uses a bearer token instead of the cookie (see [MCP Server](#mcp-server)).
+5. `POST /api/auth/guest` creates a `guest` user filled with sample data (`server/utils/demo-data.ts`, dated up to today) and logs it in. Each guest has its own account; guests older than 2 hours are deleted with their data when the next guest enters, so no cron is needed. `POST /api/guest/reset` restores a guest's sample data. `/register` only says that registration is coming.
 
 ---
 
@@ -270,7 +272,7 @@ No balance is stored. An account's balance is the sum of its transactions, compu
 
 **Adjustments** have a signed amount and no category, and stay out of income and expense:
 
-- **Opening balance**: the account's one adjustment with `isOpening = true` (a partial unique index allows one per account). It is set from the account form (amount and date). When a transaction is dated before it, the form offers to move the opening to that day.
+- **Opening balance**: the account's one adjustment with `isOpening = true` (a partial unique index allows one per account). It comes from the account's first reconcile, dated on the account's first transaction (or the reconcile's day, if earlier), with the amount that gives the entered balance; reconciling it again changes it. When a transaction is dated before it, the form offers to move the opening to that day.
 - **Reconcile** takes the real balance on a day and stores the difference from the booked balance as an adjustment. A partial unique index allows one per account per day, so a new reconcile on the same day replaces the old one. The stated balance holds: a transaction added, changed or deleted before that day changes the reconcile's amount instead (it stays at 0 as a confirmed balance); one on the same day moves the balance.
 
 **Trades from outside the app** (`investment_buy` / `investment_sell` with no account) record investments paid for elsewhere. They change the asset's cost and net invested, but no balance.
@@ -296,7 +298,7 @@ All tables have a UUID primary key and, except `asset_snapshots` and `portfolio_
 | ---------------- | --------- | ------------------------------------------ |
 | `login`          | VARCHAR   | Unique                                     |
 | `password`       | TEXT      | scrypt hash                                |
-| `role`           | ENUM      | `admin`                                    |
+| `role`           | ENUM      | `admin`, `user`, `guest`                   |
 | `mcp_token_hash` | TEXT      | SHA-256 of the MCP token, unique, nullable |
 | `deleted_at`     | TIMESTAMP | Soft delete                                |
 
@@ -411,7 +413,7 @@ Paginated lists add:
 | Method | Path                           | Description                                                                                                     |
 | ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | GET    | `/api/accounts`                | List with balance, usage count and opening balance                                                              |
-| POST   | `/api/accounts`                | Create (optional `openingBalance`, `openingDate`)                                                               |
+| POST   | `/api/accounts`                | Create                                                                                                          |
 | PUT    | `/api/accounts/[id]`           | Update                                                                                                          |
 | DELETE | `/api/accounts/[id]`           | Delete (`?withTransfers=true` also deletes transfers to other accounts)                                         |
 | GET    | `/api/accounts/[id]/balance`   | Booked balance on `?date=`, with that day's reconciled value; `?exclude=` leaves out the reconcile being edited |
@@ -575,7 +577,7 @@ The API tests cover access, balances, transfers, categories, the opening balance
 
 ### Browser tests
 
-[Playwright](https://playwright.dev) (`test/e2e`) clicks through the most important flows in Chromium: logging in (a wrong password first), adding an account with an opening balance, booking an expense, reconciling the balance and putting the account into a portfolio. A global setup starts the app on its own database `mymoney_e2e` (port 3124) with one user; the `login` project logs in once and the other tests reuse its session. The flows run in order on the same data.
+[Playwright](https://playwright.dev) (`test/e2e`) clicks through the most important flows in Chromium: logging in (a wrong password first), adding an account and its opening balance, booking an expense, reconciling the balance and putting the account into a portfolio. A global setup starts the app on its own database `mymoney_e2e` (port 3124) with one user; the `login` project logs in once and the other tests reuse its session. The flows run in order on the same data.
 
 ```bash
 npx playwright install chromium  # once

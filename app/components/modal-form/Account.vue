@@ -12,6 +12,10 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ close: [success?: boolean] }>()
 
 const store = useAccountsStore()
+const { openAccountReconcile } = useModals()
+let created: Account | undefined
+
+const askBalance = () => created && openAccountReconcile({ account: created })
 const state = reactive<FormState<typeof accountSchema>>({
   bankId: row ? row.bank?.id : bankId,
   name: row?.name ?? '',
@@ -19,8 +23,6 @@ const state = reactive<FormState<typeof accountSchema>>({
   type: row?.type ?? type ?? ACCOUNT_TYPES.BANK,
   isActive: row?.isActive ?? true,
   endDate: row?.endDate ?? '',
-  openingBalance: row?.opening?.amount,
-  openingDate: row?.opening?.date ?? todayIso(),
 })
 
 const typeTiles = (Object.keys(ACCOUNT_TYPES_LABELS) as AppAccountType[]).map(
@@ -34,10 +36,9 @@ const typeTiles = (Object.keys(ACCOUNT_TYPES_LABELS) as AppAccountType[]).map(
 const { loading, changed, onSubmit, formId } = useModalForm<AccountBody>(
   state,
   {
-    save: (data) => {
-      // cleared: the opening goes away
-      const body = { ...data, openingBalance: data.openingBalance ?? null }
-      return row ? store.updateAccount(row.id, body) : store.createAccount(body)
+    save: async (data) => {
+      if (row) await store.updateAccount(row.id, data)
+      else created = await store.createAccount(data)
     },
     success: row ? 'Konto zostało zaktualizowane' : 'Konto zostało dodane',
     error: row
@@ -53,6 +54,7 @@ const { loading, changed, onSubmit, formId } = useModalForm<AccountBody>(
     v-model:open="open"
     :title="row ? 'Edytuj konto' : 'Dodaj konto'"
     :ui="{ content: 'sm:max-w-2xl' }"
+    @after:leave="askBalance"
   >
     <template #body>
       <UForm
@@ -87,29 +89,6 @@ const { loading, changed, onSubmit, formId } = useModalForm<AccountBody>(
               class="w-full"
             />
           </UFormField>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <UiInputNumber
-            v-model="state.openingBalance"
-            name="openingBalance"
-            label="Saldo początkowe"
-            placeholder="0,00"
-            :required="false"
-            :min="-VALIDATION.TRANSACTION_AMOUNT_MAX"
-            :max="VALIDATION.TRANSACTION_AMOUNT_MAX"
-            :format-options="{
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            }"
-          />
-
-          <UiDateField
-            v-model="state.openingDate"
-            name="openingDate"
-            label="Na dzień"
-            :disabled="!state.openingBalance"
-          />
         </div>
 
         <UiTextarea

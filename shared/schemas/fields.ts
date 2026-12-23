@@ -11,6 +11,17 @@ export type ValidationKey =
   | 'dateBeforeMin'
   | 'transferSameAccount'
 
+// an object with a check across its fields; the check runs even while other
+// fields still fail, so a form shows every missing field at once (Zod skips
+// it by default)
+export const crossChecked = <S extends z.ZodRawShape>(
+  shape: S,
+  check: Parameters<z.ZodObject<S>['superRefine']>[0]
+) =>
+  z.object(shape).superRefine(check, {
+    when: ({ value }) => typeof value === 'object' && value !== null,
+  })
+
 export const issue = (
   key: ValidationKey,
   params?: Record<string, unknown>

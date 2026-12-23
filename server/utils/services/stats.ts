@@ -10,7 +10,7 @@ import {
 
 const txDay = sql<string>`to_char(${transactions.date} at time zone 'UTC', 'YYYY-MM-DD')`
 
-const WEEK_MS = 7 * 86_400_000
+const WEEK_MS = 7 * DAY_MS
 const weekOf = (iso: string) => Math.floor(Date.parse(iso) / WEEK_MS)
 
 // older than a year: one point per week is plenty for the chart
